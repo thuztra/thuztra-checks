@@ -5,6 +5,9 @@ Published overfitting checks for trading-strategy backtests, in plain Python.
 Each check is a pure function with a citation. Apache-2.0. No network calls,
 no telemetry. Depends on numpy and scipy only.
 
+Want to learn the method behind each check? The lessons and the course are at
+[Thuztra Learn](https://learn.thuztra.com/?ref=github).
+
 ## Install
 
 ```bash
