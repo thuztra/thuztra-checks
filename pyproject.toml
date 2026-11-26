@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: Apache-2.0
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "thuztra"
+version = "0.1.0"
+description = "Published overfitting checks for trading strategy backtests, each reported on its own."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Thuztra", email = "team@thuztra.com" }]
+keywords = ["backtesting", "overfitting", "deflated sharpe ratio", "pbo", "quant"]
+dependencies = ["numpy>=1.22", "scipy>=1.8"]
+classifiers = [
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Office/Business :: Financial :: Investment",
+]
+
+[project.urls]
+Homepage = "https://thuztra.com/?ref=oss"
+Repository = "https://github.com/thuztra/thuztra-checks"
+Issues = "https://github.com/thuztra/thuztra-checks/issues"
+
+[project.optional-dependencies]
+pandas = ["pandas>=1.4"]
+test = ["pytest>=7"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/thuztra"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
