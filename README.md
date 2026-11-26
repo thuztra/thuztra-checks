@@ -8,8 +8,9 @@ no telemetry. Depends on numpy and scipy only.
 ## Install
 
 ```bash
-pip install -e .            # from a clone of this repo
-pip install -e '.[test]'    # with pytest
+pip install thuztra             # from PyPI
+pip install 'thuztra[pandas]'   # with pandas input support
+pip install -e '.[test]'        # from a clone of this repo, with pytest
 ```
 
 ## 60-second example
