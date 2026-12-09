@@ -343,6 +343,9 @@ def _inline_returns(v: Any) -> np.ndarray:
 
 def _file_rows(raw: Any, roots: list[str]) -> list[list[float]]:
     data = _read_regular_file(_resolve_path(raw, roots))
+    # The text reader also ends lines at a lone "\r", so normalise first and
+    # count on the same bytes that get parsed.
+    data = data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
     # Bound the work before splitting into Python lists.
     lines = data.count(b"\n") + 1
     if lines > MAX_ROWS + 2:

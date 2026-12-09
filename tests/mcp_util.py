@@ -42,8 +42,8 @@ def strict_loads(text: str):
     return json.loads(text, parse_constant=_bad)
 
 
-def session(coro_fn, *, launch_dir=None, roots=None, server=None):
-    """Run ``coro_fn(client)`` against an in-process server (legacy handshake)."""
+def session(coro_fn, *, launch_dir=None, roots=None, server=None, mode="legacy"):
+    """Run ``coro_fn(client)`` against an in-process server (legacy handshake by default)."""
     srv = server if server is not None else mcp_server.build_server(
         None if launch_dir is None else str(launch_dir))
 
@@ -51,7 +51,7 @@ def session(coro_fn, *, launch_dir=None, roots=None, server=None):
         return ListRootsResult(roots=[Root(uri=u) for u in roots])
 
     async def go():
-        async with Client(srv, mode="legacy",
+        async with Client(srv, mode=mode,
                           list_roots_callback=list_roots if roots is not None else None) as c:
             return await coro_fn(c)
 

@@ -109,6 +109,13 @@ def test_mcp_roots_and_launch_dir(proj, tmp_path):
     # Non-file roots are ignored.
     assert call("check_returns", args, launch_dir=tmp_path / "other",
                 roots=["https://example.com/x"]).is_error is True
+    # Default (modern) client mode has no back-channel for roots/list: the
+    # server falls back to the launch directory instead of failing.
+    assert call("check_returns", args, launch_dir=proj, roots=[root_uri(proj)],
+                mode="auto").is_error is False
+    res = call("check_returns", args, launch_dir=tmp_path / "other", roots=[root_uri(proj)],
+               mode="auto")
+    assert res.is_error is True and text_of(res) == _fixed_file_error()
     # The filesystem root or the home folder is never used as a launch-dir fallback.
     assert mcp_server._fallback_root("/") is None
     assert mcp_server._fallback_root(str(Path.home())) is None
@@ -488,3 +495,25 @@ def test_mcp_not_run_value_is_null():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         json.dumps(res.structured_content, allow_nan=False)
+
+
+def test_mcp_row_cap_counts_every_line_ending(proj):
+    # Self-attack finding: the byte precheck counted only "\n", while the CSV
+    # reader also splits on a lone "\r", so a CR-only file was parsed in full.
+    roots = [root_uri(proj)]
+    cr = proj / "cr.csv"
+    cr.write_bytes(b"0.001\r-0.002\r" * 200_000)  # 400,000 rows
+    tracemalloc.start()
+    res = _check(cr, roots)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert res.is_error is True and text_of(res) == mcp_server.ROWS_ERROR
+    assert peak < 30e6, peak
+    # A CR-only or CRLF matrix within the caps still works.
+    m = RNG.normal(0, 0.01, (300, 4))
+    for sep in (b"\r", b"\r\n"):
+        f = proj / "m.csv"
+        f.write_bytes(sep.join(",".join(f"{v:.6f}" for v in r).encode() for r in m) + sep)
+        res = call("check_returns", {"returns": [float(v) for v in GOOD], "tries": 4,
+                                     "trials_matrix_csv_path": str(f)}, roots=roots)
+        assert res.is_error is False and res.structured_content["trial_matrix_columns"] == 4
