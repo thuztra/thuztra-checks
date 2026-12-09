@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # thuztra
 
+<!-- mcp-name: io.github.thuztra/thuztra-checks -->
+
 Published overfitting checks for trading-strategy backtests, in plain Python.
 Each check is a pure function with a citation. Apache-2.0. No network calls,
 no telemetry. Depends on numpy and scipy only.
@@ -42,6 +44,65 @@ python -m thuztra check returns.csv --tries 30 --trials-matrix trials.csv
 `returns.csv` holds one column of per-period returns (an optional date
 column first and an optional header row are fine). `trials.csv` holds one
 column per trial.
+
+## MCP server
+
+The same checks as tools for coding agents (Claude Code, Codex, Gemini CLI,
+Cursor and other MCP clients), over stdio:
+
+```bash
+uvx thuztra-mcp                      # the thuztra-mcp package pins thuztra[mcp]
+pip install 'thuztra[mcp]' && python -m thuztra mcp   # or, in your own venv
+```
+
+Claude Code:
+
+```bash
+claude mcp add thuztra -- uvx thuztra-mcp
+```
+
+Codex (`~/.codex/config.toml`):
+
+```toml
+[mcp_servers.thuztra]
+command = "uvx"
+args = ["thuztra-mcp"]
+```
+
+Gemini CLI (`.gemini/settings.json`):
+
+```json
+{ "mcpServers": { "thuztra": { "command": "uvx", "args": ["thuztra-mcp"] } } }
+```
+
+Two tools:
+
+- `check_returns`: runs the six checks of the report on per-period returns
+  (inline `returns`, or `returns_csv_path`), with `tries` and an optional
+  `trials_matrix_csv_path`. Each check comes back on its own: value, cutoff,
+  status (pass, fail or not run), reason and source. There is no overall
+  result. `isError` is set only when the input could not be used, never
+  because a check failed. Every result states that the trial count is
+  self-reported and ends with https://thuztra.com/?ref=mcp.
+- `list_checks`: what each check computes, what it needs and its source.
+
+Files: the server reads only regular `.csv` files inside the project folder.
+The project folder is the roots your MCP client sends; if the client sends
+none, it is the folder the server was started in (never `/` or your home
+folder). Paths must be absolute. Symlinks that lead outside the folder,
+pipes, devices and Windows network or device paths are refused, all with
+the same message, which never repeats the path or the file's content.
+
+Limits: files up to 32 MiB and 100,000 rows; a trial matrix up to 256
+columns and 2,000,000 cells; up to 100,000 inline returns; each return
+between -100 and 100; `tries` a whole number from 1 to 1,000,000,000. The
+bootstrap size, partitions and seed are not exposed (library defaults). One call runs
+at a time.
+
+Telemetry: the server makes no network calls and sends nothing unless you
+configure OpenTelemetry yourself. The MCP SDK depends on `opentelemetry-api`,
+which does nothing until an OpenTelemetry SDK and exporter are installed and
+set up; then its spans can carry tool arguments such as file paths.
 
 ## The checks
 

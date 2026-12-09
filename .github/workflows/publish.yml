@@ -1,6 +1,7 @@
 # Tests on every push and pull request. On a published GitHub release, the same
-# tests run, then the package goes to PyPI through trusted publishing (no token
-# is stored anywhere; PyPI trusts this workflow file in this repository).
+# tests run, then both packages go to PyPI through trusted publishing (no token
+# is stored anywhere; PyPI trusts this workflow file in this repository):
+# first thuztra, then thuztra-mcp, which pins thuztra[mcp] to the same version.
 name: test-and-publish
 
 on:
@@ -19,21 +20,65 @@ jobs:
     strategy:
       matrix:
         python: ["3.10", "3.13"]
+    env:
+      THUZTRA_REQUIRE_MCP: "1"   # the MCP tests fail instead of skipping
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uv venv --python ${{ matrix.python }} && uv pip install -e ".[test,pandas]"
+      - run: uv venv --python ${{ matrix.python }} && uv pip install -e ".[test,pandas,mcp]"
       - run: uv run --no-sync pytest -q
+
+  # `pip install thuztra` must stay numpy + scipy: no mcp, and `python -m
+  # thuztra mcp` exits 2 with an install hint.
+  base-install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv venv --python 3.13 && uv pip install -e ".[test]"
+      - run: uv run --no-sync python -c "import importlib.util, sys; sys.exit(importlib.util.find_spec('mcp') is not None)"
+      - run: uv run --no-sync pytest -q tests/test_base_install.py tests/test_no_network.py tests/test_report_cli.py
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv build --out-dir dist/thuztra
+      - run: uv build packages/thuztra-mcp --out-dir dist/thuztra-mcp
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dists
+          path: dist/
 
   publish:
     if: github.event_name == 'release'
-    needs: test
+    needs: [test, base-install, build]
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-      - run: uv build
+      - uses: actions/download-artifact@v4
+        with:
+          name: dists
+          path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/thuztra/
+
+  publish-mcp:
+    if: github.event_name == 'release'
+    needs: publish
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dists
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/thuztra-mcp/

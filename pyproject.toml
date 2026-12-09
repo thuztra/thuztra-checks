@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "thuztra"
-version = "0.1.0"
+version = "0.2.0"
 description = "Published overfitting checks for trading strategy backtests, each reported on its own."
 readme = "README.md"
 license = "Apache-2.0"
@@ -27,6 +27,8 @@ Issues = "https://github.com/thuztra/thuztra-checks/issues"
 
 [project.optional-dependencies]
 pandas = ["pandas>=1.4"]
+# The MCP server (python -m thuztra mcp). Kept out of the base install.
+mcp = ["mcp>=2.2,<3"]
 test = ["pytest>=7"]
 
 [tool.hatch.build.targets.wheel]
