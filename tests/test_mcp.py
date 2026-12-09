@@ -119,6 +119,8 @@ def test_mcp_roots_and_launch_dir(proj, tmp_path):
     # The filesystem root or the home folder is never used as a launch-dir fallback.
     assert mcp_server._fallback_root("/") is None
     assert mcp_server._fallback_root(str(Path.home())) is None
+    # Nor any folder that contains the home folder (e.g. /home, /Users).
+    assert mcp_server._fallback_root(str(Path.home().parent)) is None
     assert mcp_server._fallback_root(str(proj)) == os.path.realpath(proj)
 
 

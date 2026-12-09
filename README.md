@@ -88,8 +88,8 @@ Two tools:
 
 Files: the server reads only regular `.csv` files inside the project folder.
 The project folder is the roots your MCP client sends; if the client sends
-none, it is the folder the server was started in (never `/` or your home
-folder). Paths must be absolute. Symlinks that lead outside the folder,
+none, it is the folder the server was started in (never `/`, your home
+folder or a folder above it). Paths must be absolute. Symlinks that lead outside the folder,
 pipes, devices and Windows network or device paths are refused, all with
 the same message, which never repeats the path or the file's content.
 

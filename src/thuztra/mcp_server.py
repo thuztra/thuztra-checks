@@ -10,7 +10,7 @@ choose every argument. So:
 
 - Files are read only from the project folder: the client's MCP roots, or the
   folder the server started in when the client gives no roots (never the
-  filesystem root or the home folder). Absolute ``.csv`` paths only, regular
+  filesystem root, the home folder or a folder above it). Absolute ``.csv`` paths only, regular
   files only, at most 32 MiB, opened without following a final symlink.
 - Every failure before parsing gives the same fixed text, which never holds
   the path, file content or the exception text.
@@ -251,14 +251,17 @@ def _read_regular_file(path: str) -> bytes:
 
 
 def _fallback_root(launch_dir: str | None) -> str | None:
-    """The launch folder as the project folder, unless it is / or the home folder."""
+    """The launch folder as the project folder, unless it is /, the home folder,
+    or any folder that contains the home folder (such as /home or /Users)."""
     if not launch_dir:
         return None
-    real = os.path.realpath(launch_dir)
-    home = os.path.realpath(os.path.expanduser("~"))
-    if os.path.dirname(real) == real or os.path.normcase(real) == os.path.normcase(home):
+    real = os.path.normcase(os.path.realpath(launch_dir))
+    home = os.path.normcase(os.path.realpath(os.path.expanduser("~")))
+    if os.path.dirname(real) == real:
         return None
-    return real
+    if home == real or home.startswith(real.rstrip(os.sep) + os.sep):
+        return None
+    return os.path.realpath(launch_dir)
 
 
 def _pct_decode(s: str) -> str:
