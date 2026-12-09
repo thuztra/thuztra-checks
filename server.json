@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.thuztra/thuztra-checks",
+  "title": "thuztra checks",
+  "description": "Published overfitting checks for strategy backtests, each reported on its own.",
+  "version": "0.2.0",
+  "repository": {
+    "url": "https://github.com/thuztra/thuztra-checks",
+    "source": "github"
+  },
+  "websiteUrl": "https://thuztra.com/?ref=mcp",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "thuztra-mcp",
+      "version": "0.2.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

@@ -10,6 +10,20 @@ class InputError(ValueError):
     """Raised when input cannot give a meaningful check result."""
 
 
+def _require_finite_squares(arr: np.ndarray, what: str) -> None:
+    """Raise if the sum of squares overflows to inf.
+
+    Values near 1e308 are finite on their own, but means and variances of
+    them overflow and turn into NaN or inf, and a NaN statistic once made the
+    luck check and PBO pass. Rejecting here keeps every check that reads a
+    series or a matrix from doing arithmetic on such input.
+    """
+    with np.errstate(over="ignore", invalid="ignore"):
+        total = float(np.sum(np.square(arr)))
+    if not np.isfinite(total):
+        raise InputError(f"{what} has values too large to compute with")
+
+
 # Fewest observations a check will run on. This is a library choice, not a
 # value from any of the cited papers: the PSR/DSR/MinTRL formulas are
 # asymptotic and use sample skewness and kurtosis, and with a handful of
@@ -34,6 +48,7 @@ def as_returns(x, min_len: int = 3, what: str = "returns") -> np.ndarray:
         raise InputError(f"{what} needs at least {min_len} values, got {arr.size}")
     if not np.all(np.isfinite(arr)):
         raise InputError(f"{what} contains NaN or infinite values")
+    _require_finite_squares(arr, what)
     return arr
 
 
@@ -65,6 +80,7 @@ def as_matrix(x, min_rows: int = 4, min_cols: int = 2,
         raise InputError(f"{what} needs at least {min_cols} columns, got {n}")
     if not np.all(np.isfinite(arr)):
         raise InputError(f"{what} contains NaN or infinite values")
+    _require_finite_squares(arr, what)
     return arr
 
 

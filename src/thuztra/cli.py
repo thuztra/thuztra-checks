@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Command line: ``python -m thuztra check returns.csv --tries N``.
 
+``python -m thuztra mcp`` runs the MCP server (needs the ``mcp`` extra).
+
 Exit codes: 0 when the checks ran (whatever each check shows), 2 when the
 input could not be used. The exit code never encodes check outcomes.
 """
@@ -8,6 +10,7 @@ input could not be used. The exit code never encodes check outcomes.
 from __future__ import annotations
 
 import argparse
+import io
 import math
 import sys
 
@@ -28,19 +31,44 @@ def _parse_float(cell: str) -> float | None:
     return v
 
 
+# Largest input file read, in bytes. Without a cap, /dev/zero or a huge file
+# was read until the machine ran out of memory.
+MAX_FILE_BYTES = 32 * 1024 * 1024
+
+
+def _read_capped(path: str) -> bytes:
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read(MAX_FILE_BYTES + 1)
+    except OSError as exc:
+        raise InputError("cannot read the input file") from exc
+    if len(data) > MAX_FILE_BYTES:
+        raise InputError("input file is larger than 32 MiB")
+    return data
+
+
+def decode_csv_bytes(data: bytes) -> list[str]:
+    """Split file bytes into stripped text lines (UTF-8, optional BOM)."""
+    try:
+        with io.TextIOWrapper(io.BytesIO(data), encoding="utf-8-sig") as fh:
+            return [line.strip() for line in fh]
+    except UnicodeDecodeError as exc:
+        raise InputError("cannot read the input file") from exc
+
+
 def read_csv_numbers(path: str) -> list[list[float]]:
-    """Read a comma-separated file into rows of floats.
+    """Read a comma-separated file into rows of floats (see ``parse_csv_lines``)."""
+    return parse_csv_lines(decode_csv_bytes(_read_capped(path)))
+
+
+def parse_csv_lines(raw: list[str]) -> list[list[float]]:
+    """Parse comma-separated text lines into rows of floats.
 
     Optional first column of labels (dates): detected when every row after
     the first has a non-numeric first cell. Optional header row: the first
     row is a header only if a cell outside the label column is non-numeric.
     No data row is ever dropped silently; any other non-numeric cell raises.
     """
-    try:
-        with open(path, encoding="utf-8-sig") as fh:
-            raw = [line.strip() for line in fh]
-    except (OSError, UnicodeDecodeError) as exc:
-        raise InputError("cannot read the input file") from exc
     cells = [[c.strip() for c in line.split(",")] for line in raw if line]
     if not cells:
         raise InputError("input file has no data rows")
@@ -73,7 +101,11 @@ def read_csv_numbers(path: str) -> list[list[float]]:
 
 def load_returns_csv(path: str) -> np.ndarray:
     """One column of returns, or two columns (date, return)."""
-    rows = read_csv_numbers(path)
+    return returns_from_rows(read_csv_numbers(path))
+
+
+def returns_from_rows(rows: list[list[float]]) -> np.ndarray:
+    """The single return column of parsed rows."""
     if len(rows[0]) != 1:
         raise InputError("returns file must have one return column "
                          "(optionally after a date column)")
@@ -102,11 +134,15 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--seed", type=int, default=0, help="bootstrap seed (default 0)")
     c.add_argument("--n-boot", type=int, default=5000, help="bootstrap samples")
     c.add_argument("--partitions", type=int, default=16, help="CSCV partitions S (even)")
+    sub.add_parser("mcp", help="run the MCP server on stdio (needs: pip install 'thuztra[mcp]')")
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "mcp":
+        from .mcp_server import main as mcp_main
+        return mcp_main()
     try:
         returns = load_returns_csv(args.returns_csv)
         matrix = load_matrix_csv(args.trials_matrix) if args.trials_matrix else None

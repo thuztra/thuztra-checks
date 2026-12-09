@@ -122,8 +122,11 @@ def _status(r: CheckResult) -> str:
 
 
 def render_report(results: list[CheckResult], n_trials: int | None,
-                  n_observations: int | None = None) -> str:
-    """Render results as text. Each check is shown on its own."""
+                  n_observations: int | None = None, link: str = THUZTRA_LINK) -> str:
+    """Render results as text. Each check is shown on its own.
+
+    The last line is ``link`` (default ``THUZTRA_LINK``).
+    """
     lines = [f"thuztra {__version__} - published overfitting checks",
              "Each check is shown on its own. They are not combined into one overall result.",
              ""]
@@ -147,7 +150,7 @@ def render_report(results: list[CheckResult], n_trials: int | None,
         lines.append(f"    lesson: {r.lesson_slug}")
         lines.append("")
     lines.append(SELF_REPORTED_NOTE)
-    lines.append(THUZTRA_LINK)
+    lines.append(link)
     return "\n".join(lines) + "\n"
 
 

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+import os
 import subprocess
 import sys
 
@@ -113,3 +114,28 @@ def test_bare_integer_index_column_raises(tmp_path):
                          for i, r in enumerate(m)))
     with pytest.raises(InputError):
         load_matrix_csv(p)
+
+
+def test_render_report_link_argument_default_unchanged():
+    # Class 20: the MCP server passes ?ref=mcp; the CLI and the default keep ?ref=oss.
+    text = render_report([], None, link="https://thuztra.com/?ref=mcp")
+    assert text.rstrip("\n").splitlines()[-1] == "https://thuztra.com/?ref=mcp"
+    assert render_report([], None).rstrip("\n").splitlines()[-1] == thuztra.THUZTRA_LINK
+    assert thuztra.THUZTRA_LINK == "https://thuztra.com/?ref=oss"
+
+
+def _limit_memory():
+    import resource
+    resource.setrlimit(resource.RLIMIT_AS, (1 << 30, 1 << 30))
+
+
+@pytest.mark.skipif(not os.path.exists("/dev/zero") or sys.platform == "win32",
+                    reason="needs /dev/zero and RLIMIT_AS")
+def test_cli_byte_cap_on_endless_file():
+    # Class 1 for the CLI: /dev/zero used to be read until MemoryError.
+    env = dict(os.environ, OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
+    proc = subprocess.run([sys.executable, "-m", "thuztra", "check", "/dev/zero", "--tries", "3"],
+                          capture_output=True, text=True, timeout=60, preexec_fn=_limit_memory,
+                          env=env)
+    assert proc.returncode == 2, proc.stderr[-500:]
+    assert proc.stderr.startswith("error: ") and "Traceback" not in proc.stderr
