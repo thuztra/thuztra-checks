@@ -1,0 +1,27 @@
+{
+  "name": "thuztra-checks",
+  "version": "0.2.1",
+  "description": "Published overfitting checks for trading-strategy backtests (PSR, Deflated Sharpe, MinTRL, PBO, block-bootstrap luck check, White's Reality Check), each reported on its own. Adds the thuztra-checks MCP server (uvx thuztra-mcp, stdio, no network) and a skill that says when to use it. The skill for the Thuztra desktop app is in the thuztra/claude-plugins marketplace.",
+  "author": {
+    "name": "Thuztra",
+    "url": "https://thuztra.com"
+  },
+  "homepage": "https://github.com/thuztra/thuztra-checks#readme",
+  "repository": "https://github.com/thuztra/thuztra-checks",
+  "license": "Apache-2.0",
+  "keywords": [
+    "backtesting",
+    "quant",
+    "overfitting",
+    "deflated-sharpe-ratio",
+    "pbo",
+    "mcp",
+    "skill"
+  ],
+  "mcpServers": {
+    "thuztra-checks": {
+      "command": "uvx",
+      "args": ["thuztra-mcp"]
+    }
+  }
+}

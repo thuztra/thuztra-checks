@@ -10,7 +10,16 @@ res.value, res.cutoff, res.direction, res.passed, res.reason, res.source
 text = thuztra.check_report(returns, n_trials=N, trial_matrix=M)  # M: T x N returns
 ```
 
-or `python -m thuztra check returns.csv --tries N [--trials-matrix trials.csv]`.
+or `thuztra-checks check returns.csv --tries N [--trials-matrix trials.csv]`
+(`python -m thuztra check ...` is the same command). Without installing:
+`uvx --from thuztra thuztra-checks check returns.csv --tries N`.
+
+The command is `thuztra-checks`, never `thuztra`: on Linux `thuztra` is the
+Thuztra desktop app, and running it opens the app.
+
+MCP server: `uvx thuztra-mcp` (stdio). This repo is also a Claude Code plugin
+(`.claude-plugin/plugin.json`) with that server and the `thuztra-checks` skill
+(`skills/thuztra-checks/SKILL.md`).
 
 - Inputs are per-period returns (not prices, not annualised).
 - Pass the number of variants actually tried as `n_trials` / `--tries`.

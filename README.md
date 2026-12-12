@@ -14,8 +14,15 @@ Want to learn the method behind each check? The lessons and the course are at
 
 ```bash
 pip install thuztra             # from PyPI
+pipx install thuztra            # or: just the thuztra-checks command, in its own venv
 pip install 'thuztra[pandas]'   # with pandas input support
 pip install -e '.[test]'        # from a clone of this repo, with pytest
+```
+
+Run it once without installing (needs [uv](https://docs.astral.sh/uv/)):
+
+```bash
+uvx --from thuztra thuztra-checks check returns.csv --tries 30
 ```
 
 ## 60-second example
@@ -37,9 +44,13 @@ print(thuztra.check_report(returns, n_trials=30, trial_matrix=trials))
 Command line:
 
 ```bash
-python -m thuztra check returns.csv --tries 30
-python -m thuztra check returns.csv --tries 30 --trials-matrix trials.csv
+thuztra-checks check returns.csv --tries 30
+thuztra-checks check returns.csv --tries 30 --trials-matrix trials.csv
 ```
+
+`python -m thuztra check ...` runs the same command. The command is named
+`thuztra-checks` because `thuztra` is the Thuztra desktop app's command on
+Linux.
 
 `returns.csv` holds one column of per-period returns (an optional date
 column first and an optional header row are fine). `trials.csv` holds one
@@ -52,8 +63,15 @@ Cursor and other MCP clients), over stdio:
 
 ```bash
 uvx thuztra-mcp                      # the thuztra-mcp package pins thuztra[mcp]
-pip install 'thuztra[mcp]' && python -m thuztra mcp   # or, in your own venv
+pip install 'thuztra[mcp]' && thuztra-checks mcp      # or, in your own venv
 ```
+
+Claude Code plugin (the MCP server plus a skill that says when and how to
+use the checks): this repo is a plugin, see `.claude-plugin/plugin.json`.
+Any agent that reads skills can add the skill with
+`npx skills add thuztra/thuztra-checks`. The skill for the Thuztra desktop
+app (`thuztra-backtest`) is in the
+[thuztra/claude-plugins](https://github.com/thuztra/claude-plugins) marketplace.
 
 Claude Code:
 

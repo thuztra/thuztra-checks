@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "thuztra"
-version = "0.2.0"
+version = "0.2.1"
 description = "Published overfitting checks for trading strategy backtests, each reported on its own."
 readme = "README.md"
 license = "Apache-2.0"
@@ -25,9 +25,14 @@ Homepage = "https://thuztra.com/?ref=oss"
 Repository = "https://github.com/thuztra/thuztra-checks"
 Issues = "https://github.com/thuztra/thuztra-checks/issues"
 
+# `thuztra-checks`, not `thuztra`: the Thuztra desktop app owns the `thuztra`
+# command on Linux (/usr/bin/thuztra), so a script of that name would shadow it.
+[project.scripts]
+thuztra-checks = "thuztra.cli:main"
+
 [project.optional-dependencies]
 pandas = ["pandas>=1.4"]
-# The MCP server (python -m thuztra mcp). Kept out of the base install.
+# The MCP server (thuztra-checks mcp, or python -m thuztra mcp). Kept out of the base install.
 mcp = ["mcp>=2.2,<3"]
 test = ["pytest>=7"]
 
