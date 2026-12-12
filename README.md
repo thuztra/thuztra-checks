@@ -80,14 +80,6 @@ codex plugin marketplace add thuztra/thuztra-checks
 codex plugin add thuztra-checks@thuztra-checks
 ```
 
-Cursor (`.cursor/mcp.json` in the project, or `~/.cursor/mcp.json`):
-
-```json
-{ "mcpServers": { "thuztra": { "command": "uvx", "args": ["thuztra-mcp"] } } }
-```
-
-or with Node and uv: `{ "mcpServers": { "thuztra": { "command": "npx", "args": ["-y", "thuztra-mcp@0.3.0"] } } }`
-
 Privacy: the CLI and the stdio MCP server run on your machine. At run time
 nothing leaves it: no network calls and no telemetry (a test blocks sockets
 and runs every module). Installing through pip, pipx, uvx or npx downloads

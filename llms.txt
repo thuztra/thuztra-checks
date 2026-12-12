@@ -15,7 +15,7 @@ The command is `thuztra-checks`, never `thuztra` (on Linux that is the Thuztra d
 
 ## Docs
 
-- [README](https://github.com/thuztra/thuztra-checks#readme): install routes, MCP configs for Claude Code, Codex and Cursor, the checks and their sources.
+- [README](https://github.com/thuztra/thuztra-checks#readme): install routes, MCP configs for Claude Code, Codex and Gemini CLI, the checks and their sources.
 - [AGENTS.md](https://github.com/thuztra/thuztra-checks/blob/main/AGENTS.md): notes for coding agents.
 - [Skill](https://github.com/thuztra/thuztra-checks/blob/main/skills/thuztra-checks/SKILL.md): `npx skills add thuztra/thuztra-checks`.
 - [Trial journal format](https://github.com/thuztra/thuztra-checks/blob/main/docs/journal-format.md)
