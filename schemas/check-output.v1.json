@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/thuztra/thuztra-checks/blob/main/schemas/check-output.v1.json",
+  "title": "thuztra-checks --json output, schema version 1",
+  "description": "What `thuztra-checks check --json` and `thuztra-checks demo --json` print on stdout: one JSON object, either a report (exit code 0) or an error (exit code 2 for bad input or arguments, 3 for an internal error). Each check is reported on its own; there is no combined result. New optional keys may be added within version 1; a removed or renamed key raises schema_version.",
+  "oneOf": [
+    { "$ref": "#/$defs/report" },
+    { "$ref": "#/$defs/error" }
+  ],
+  "$defs": {
+    "report": {
+      "type": "object",
+      "properties": {
+        "schema_version": { "const": 1 },
+        "thuztra_version": { "type": "string", "description": "Version of the thuztra package that ran the checks." },
+        "note": { "type": "string", "description": "States that each check is shown on its own." },
+        "trial_count": { "type": "integer", "minimum": 1, "description": "The --tries value: self-reported, not verified." },
+        "trial_count_note": { "type": "string" },
+        "observations": { "type": "integer", "minimum": 0, "description": "Number of returns read." },
+        "trial_matrix_columns": { "type": ["integer", "null"], "description": "Columns of --trials-matrix, or null without one." },
+        "checks": { "type": "array", "items": { "$ref": "#/$defs/check" } },
+        "link": { "type": "string" }
+      },
+      "required": ["schema_version", "thuztra_version", "note", "trial_count", "trial_count_note", "observations", "trial_matrix_columns", "checks", "link"],
+      "additionalProperties": true
+    },
+    "check": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "status": { "enum": ["pass", "fail", "not run"] },
+        "value": { "type": ["number", "null"], "description": "The statistic; null when it is not a finite number (for example when the check did not run)." },
+        "cutoff": { "type": ["number", "null"], "description": "The value is compared with this; null when there is no fixed cutoff." },
+        "direction": { "enum": [">=", "<="], "description": ">= means higher is better; <= means lower is better." },
+        "reason": { "type": ["string", "null"], "description": "Why the check did not run or could not pass; null when it ran normally." },
+        "source": { "type": "string", "description": "Citation of the published method." },
+        "lesson_slug": { "type": "string" }
+      },
+      "required": ["name", "status", "value", "cutoff", "direction", "reason", "source", "lesson_slug"],
+      "additionalProperties": true
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "schema_version": { "const": 1 },
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": { "enum": ["bad_input", "internal_error"], "description": "bad_input goes with exit code 2, internal_error with exit code 3." },
+            "message": { "type": "string", "description": "What was wrong. Never repeats a path, a header or a cell." },
+            "fix": { "type": ["string", "null"], "description": "The command or file format that works." }
+          },
+          "required": ["code", "message", "fix"],
+          "additionalProperties": true
+        }
+      },
+      "required": ["schema_version", "error"],
+      "additionalProperties": true
+    }
+  }
+}

@@ -20,7 +20,6 @@ The ``mcp`` SDK is imported only inside ``build_server``, so ``import
 thuztra`` keeps needing numpy and scipy only.
 """
 
-import math
 import os
 import stat
 import sys
@@ -32,11 +31,11 @@ from typing import Any
 import numpy as np
 
 from . import __version__
-from ._validate import InputError
+from ._validate import PRICES_FIX, InputError, refuse_prices
 from .bootstrap import BOOT_SOURCE, WHITE_SOURCE
 from .cli import decode_csv_bytes, parse_csv_lines, returns_from_rows
 from .pbo import PBO_CUTOFF, PBO_SOURCE
-from .report import SELF_REPORTED_NOTE, _status, render_report, run_checks
+from .report import SELF_REPORTED_NOTE, render_report, report_data, run_checks
 from .sharpe import DSR_SOURCE, MINTRL_SOURCE, PSR_SOURCE
 
 MCP_LINK = "https://thuztra.com/?ref=mcp"
@@ -69,26 +68,39 @@ RANGE_ERROR = ("Returns must be finite per-period returns between -100 and 100 "
 ROWS_ERROR = "A file has more than 100000 data rows."
 COLUMNS_ERROR = "The trial matrix has more than 256 columns."
 CELLS_ERROR = "The trial matrix has more than 2000000 cells."
-NOTE = "Each check is shown on its own. They are not combined into one overall result."
+PRICES_ERROR = ("the returns values look like prices or gross returns (1 + r), not per-period "
+                "returns: every value is above 0 and the median is above 0.5. Fix: "
+                + PRICES_FIX)
 
 INSTRUCTIONS = (
-    "Published overfitting checks for a strategy's per-period returns. Call list_checks to "
-    "see what each check computes, then check_returns. Report each check on its own; do not "
-    "combine them into one result. The trial count (tries) is self-reported and "
-    "unverified: pass the number of variants really tried.")
+    "Published overfitting checks for a strategy's per-period returns, run locally. To run "
+    "them, call check_returns directly; list_checks only describes the checks and runs "
+    "nothing. Report each check on its own; do not combine them into one result. The trial "
+    "count (tries) is self-reported and unverified: pass the number of variants really "
+    "tried, and ask the user when you do not know it.")
 
 CHECK_RETURNS_DESCRIPTION = (
-    "Runs six published checks (Probabilistic and Deflated Sharpe Ratio, Minimum Track "
-    "Record Length, block-bootstrap luck check, PBO via CSCV, White's Reality Check) on "
-    "per-period returns, and reports each one on its own with its value, cutoff, status "
-    "(pass, fail or not run) and source. There is no overall result. Give returns inline or "
-    "as returns_csv_path. The PBO and White checks need trials_matrix_csv_path (one column "
-    "per variant tried). tries is self-reported and not verified; a smaller count makes the "
-    "Deflated Sharpe Ratio look better than it is. Files must be absolute .csv paths inside "
-    "the project folder. isError is set only when the input could not be used.")
+    "Runs six published overfitting checks on one strategy's per-period returns: "
+    "Probabilistic and Deflated Sharpe Ratio, Minimum Track Record Length, block-bootstrap "
+    "luck check, PBO (CSCV) and White's Reality Check.\n"
+    "Input: tries (required) and exactly one of returns (an inline list of numbers, oldest "
+    "first, 0.01 = 1%) or returns_csv_path (absolute path of a .csv file inside the project "
+    "folder). Optional trials_matrix_csv_path: one column of returns per variant tried; PBO "
+    "and White's Reality Check need it and show 'not run' without it. Give returns, not "
+    "prices: prices or an equity curve are refused with the fix. Needs 30+ returns.\n"
+    "tries is how many variants were tried in total, including discarded ones. It is "
+    "self-reported and not verified; a smaller count makes the Deflated Sharpe Ratio look "
+    "better than it is, so ask the user rather than guess.\n"
+    "Returns: per check its name, status (pass, fail or not run), value, cutoff, reason "
+    "and source, as text and structured content. No overall result. isError is set only "
+    "when the input could not be used, with the fix; a failing check is not an error. "
+    "To describe the checks without running them, use list_checks.")
 
-LIST_CHECKS_DESCRIPTION = ("Lists the checks check_returns runs: what each computes, what "
-                           "input it needs, its cutoff and its published source.")
+LIST_CHECKS_DESCRIPTION = (
+    "Describes the six checks that check_returns runs, without running them: for each, what "
+    "it computes, what input it needs, its cutoff and direction, and its published source. "
+    "Takes no arguments. Use it to answer questions about the checks, their cutoffs or "
+    "their papers; to run the checks on data, call check_returns.")
 
 _NUM = {"type": "number", "minimum": -MAX_ABS_RETURN, "maximum": MAX_ABS_RETURN}
 CHECK_RETURNS_SCHEMA = {
@@ -96,25 +108,39 @@ CHECK_RETURNS_SCHEMA = {
     "properties": {
         "returns": {
             "type": "array", "items": _NUM, "minItems": 1, "maxItems": MAX_INLINE,
-            "description": "Per-period returns of the selected strategy (0.01 = 1%), "
-                           "oldest first. Use this or returns_csv_path."},
+            "description": "Per-period returns of the selected strategy as numbers "
+                           "(0.01 = 1%), oldest first; 30 or more for the checks to run. "
+                           "Use this or returns_csv_path, not both.",
+            "examples": [[0.0012, -0.0040, 0.0031, 0.0007, -0.0015]]},
         "returns_csv_path": {
             "type": "string", "maxLength": MAX_PATH_CHARS,
             "description": "Absolute path of a .csv file inside the project folder: one "
-                           "column of per-period returns, optional date column and header."},
+                           "column of per-period returns, with an optional first date "
+                           "column and an optional header row. Use this or returns.",
+            "examples": ["/home/me/project/returns.csv"]},
         "tries": {
             "type": "integer", "minimum": 1, "maximum": MAX_TRIES,
-            "description": "How many strategy variants were tried (self-reported, not "
-                           "verified)."},
+            "description": "How many strategy variants were tried in total, including "
+                           "discarded ones (self-reported, not verified). Ask the user when "
+                           "unknown.",
+            "examples": [30]},
         "trials_matrix_csv_path": {
             "type": "string", "maxLength": MAX_PATH_CHARS,
             "description": "Optional. Absolute path of a .csv file inside the project "
                            "folder: rows = time, one column of returns per variant tried "
-                           f"(at most {MAX_COLUMNS} columns)."},
+                           f"(at most {MAX_COLUMNS} columns). Needed for PBO and White's "
+                           "Reality Check.",
+            "examples": ["/home/me/project/trials.csv"]},
     },
     "required": ["tries"],
     "additionalProperties": False,
+    "examples": [
+        {"returns_csv_path": "/home/me/project/returns.csv", "tries": 30,
+         "trials_matrix_csv_path": "/home/me/project/trials.csv"},
+        {"returns": [0.0012, -0.0040, 0.0031, 0.0007, -0.0015], "tries": 1},
+    ],
 }
+
 LIST_CHECKS_SCHEMA = {"type": "object", "properties": {}, "additionalProperties": False}
 
 CHECKS_INFO = [
@@ -339,12 +365,29 @@ def _inline_returns(v: Any) -> np.ndarray:
     for x in v:
         if type(x) not in (int, float):
             raise Unusable(RETURNS_ERROR)
-        if not -MAX_ABS_RETURN <= x <= MAX_ABS_RETURN:  # also refuses NaN and inf
+        if not -1e300 <= x <= 1e300:  # NaN, inf and huge ints, before any float conversion
             raise Unusable(RANGE_ERROR)
-    return np.asarray(v, dtype=float)
+    x = np.asarray(v, dtype=float)
+    # Prices first: their usual fault is being above the range cap, and the
+    # prices text names the fix.
+    _refuse_prices(x, "returns")
+    _check_range(x)
+    return x
 
 
-def _file_rows(raw: Any, roots: list[str]) -> list[list[float]]:
+def _unusable(exc: InputError) -> Unusable:
+    """An Unusable from an InputError: its fixed text and its fix, no file content."""
+    return Unusable(f"{exc}. Fix: {exc.fix}" if exc.fix else str(exc))
+
+
+def _refuse_prices(arr: np.ndarray, what: str) -> None:
+    try:
+        refuse_prices(arr, what)
+    except InputError as exc:
+        raise _unusable(exc) from None
+
+
+def _file_rows(raw: Any, roots: list[str], what: str) -> list[list[float]]:
     data = _read_regular_file(_resolve_path(raw, roots))
     # The text reader also ends lines at a lone "\r", so normalise first and
     # count on the same bytes that get parsed.
@@ -359,36 +402,34 @@ def _file_rows(raw: Any, roots: list[str]) -> list[list[float]]:
     if data.count(b",") > MAX_CELLS + lines:
         raise Unusable(CELLS_ERROR)
     try:
-        rows = parse_csv_lines(decode_csv_bytes(data))
+        rows = parse_csv_lines(decode_csv_bytes(data, what), what)
     except InputError as exc:  # fixed texts from thuztra.cli, no file content
-        raise Unusable(str(exc)) from None
+        raise _unusable(exc) from None
     if len(rows) > MAX_ROWS:
         raise Unusable(ROWS_ERROR)
     return rows
 
 
 def _file_returns(raw: Any, roots: list[str]) -> np.ndarray:
-    rows = _file_rows(raw, roots)
+    rows = _file_rows(raw, roots, "returns file")
     try:
         x = returns_from_rows(rows)
     except InputError as exc:
-        raise Unusable(str(exc)) from None
+        raise _unusable(exc) from None
+    _refuse_prices(x, "returns")
     _check_range(x)
     return x
 
 
 def _file_matrix(raw: Any, roots: list[str]) -> np.ndarray:
-    m = np.asarray(_file_rows(raw, roots), dtype=float)
+    m = np.asarray(_file_rows(raw, roots, "trials matrix file"), dtype=float)
     if m.shape[1] > MAX_COLUMNS:
         raise Unusable(COLUMNS_ERROR)
     if m.size > MAX_CELLS:
         raise Unusable(CELLS_ERROR)
+    _refuse_prices(m, "trials matrix")
     _check_range(m)
     return m
-
-
-def _num(v: float) -> float | None:
-    return v if math.isfinite(v) else None
 
 
 def _check_returns(returns: Any, returns_csv_path: Any, tries: Any,
@@ -418,18 +459,8 @@ def _check_returns(returns: Any, returns_csv_path: Any, tries: Any,
     except Exception:  # noqa: BLE001  (never echo exception text)
         return INTERNAL_ERROR, None
     text = render_report(results, n_trials, int(x.size), link=MCP_LINK)
-    data = {
-        "thuztra_version": __version__,
-        "note": NOTE,
-        "trial_count": n_trials,
-        "trial_count_note": SELF_REPORTED_NOTE,
-        "observations": int(x.size),
-        "trial_matrix_columns": None if m is None else int(m.shape[1]),
-        "checks": [{"name": r.name, "status": _status(r), "value": _num(r.value),
-                    "cutoff": _num(r.cutoff), "direction": r.direction, "reason": r.reason,
-                    "source": r.source, "lesson_slug": r.lesson_slug} for r in results],
-        "link": MCP_LINK,
-    }
+    data = report_data(results, n_trials, int(x.size),
+                       None if m is None else int(m.shape[1]), link=MCP_LINK)
     return text, data
 
 

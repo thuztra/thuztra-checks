@@ -141,7 +141,7 @@ def test_plugin_manifest_references_resolve():
                          "repository", "license", "keywords", "mcpServers"}
     # The MCP server: the same PyPI package and transport as server.json.
     server = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
-    (pkg,) = server["packages"]
+    pkg = next(p for p in server["packages"] if p["registryType"] == "pypi")
     assert data["mcpServers"] == {
         "thuztra-checks": {"command": pkg["runtimeHint"], "args": [pkg["identifier"]]}}
     assert pkg["transport"] == {"type": "stdio"}
@@ -160,3 +160,30 @@ def test_plugin_manifest_references_resolve():
         src = (ROOT / "src" / "thuztra" / "mcp_server.py").read_text(encoding="utf-8")
         for tool in re.findall(r"`(check_returns|list_checks|\w+_checks?)`", text):
             assert f'"{tool}"' in src or f"def {tool}" in src, tool
+
+
+def test_codex_marketplace_and_manifest():
+    """Codex reads .agents/plugins/marketplace.json (`codex plugin marketplace add
+    thuztra/thuztra-checks`). Its docs require policy.installation,
+    policy.authentication and category on each entry, and a source.path that
+    starts with ./ and stays inside the marketplace root (the repo root)."""
+    market = json.loads((ROOT / ".agents" / "plugins" / "marketplace.json").read_text(encoding="utf-8"))
+    assert market["name"] == "thuztra-checks"
+    (entry,) = market["plugins"]
+    assert entry["name"] == "thuztra-checks"
+    assert entry["source"]["source"] == "local"
+    path = entry["source"]["path"]
+    assert path.startswith("./")
+    plugin_root = (ROOT / path).resolve()
+    assert plugin_root == ROOT or ROOT in plugin_root.parents
+    assert entry["policy"]["installation"] in {"AVAILABLE", "INSTALLED_BY_DEFAULT", "NOT_AVAILABLE"}
+    assert entry["policy"]["authentication"] == "ON_INSTALL"
+    assert isinstance(entry["category"], str) and entry["category"]
+    manifest = json.loads((plugin_root / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    claude = json.loads(PLUGIN.read_text(encoding="utf-8"))
+    assert manifest["name"] == entry["name"] == claude["name"]
+    assert manifest["version"] == thuztra.__version__
+    assert manifest["skills"] == "./skills/"
+    assert (plugin_root / "skills" / "thuztra-checks" / "SKILL.md").is_file()
+    for key in ("license", "repository", "homepage"):
+        assert manifest[key] == claude[key], key

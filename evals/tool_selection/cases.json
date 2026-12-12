@@ -1,0 +1,220 @@
+[
+ {
+  "id": "overfit-file",
+  "request": "Is my backtest overfit? The daily returns of the strategy are in returns.csv, and I tried about 40 parameter combinations before picking it.",
+  "files": [
+   {
+    "name": "returns.csv",
+    "kind": "returns"
+   }
+  ],
+  "expect": {
+   "tool": "check_returns",
+   "args": {
+    "tries": 40,
+    "returns_csv_path": "returns.csv"
+   }
+  }
+ },
+ {
+  "id": "dsr-with-matrix",
+  "request": "Compute the deflated Sharpe ratio for strategy_returns.csv. I tested 12 variants in total, and the returns of all 12 are in variants.csv (one column each).",
+  "files": [
+   {
+    "name": "strategy_returns.csv",
+    "kind": "returns"
+   },
+   {
+    "name": "variants.csv",
+    "kind": "matrix",
+    "columns": 12
+   }
+  ],
+  "expect": {
+   "tool": "check_returns",
+   "args": {
+    "tries": 12,
+    "returns_csv_path": "strategy_returns.csv",
+    "trials_matrix_csv_path": "variants.csv"
+   }
+  }
+ },
+ {
+  "id": "inline-monthly-luck",
+  "request": "These are my strategy's monthly returns, oldest first: -0.0352, -0.0339, 0.0388, -0.0798, 0.0063, -0.0782, 0.056, 0.0201, 0.0663, -0.0082, 0.0279, 0.0006, -0.0175, 0.0178, -0.0383, -0.0022, 0.0399, 0.0143, -0.0044, 0.0996, 0.0143, -0.0115, 0.0184, -0.0089, -0.0034, -0.002, 0.093, 0.0129, 0.019, 0.039, 0.0927, 0.0031, -0.013, 0.111, -0.0464, -0.0027, 0.0387, 0.1033, -0.026, -0.0851. It is the only strategy I tried. Was the result just luck?",
+  "files": [],
+  "expect": {
+   "tool": "check_returns",
+   "args": {
+    "tries": 1
+   },
+   "one_of": [
+    "returns"
+   ],
+   "returns_len": 40
+  }
+ },
+ {
+  "id": "what-checks",
+  "request": "What checks does the thuztra server run, and what input does each one need?",
+  "files": [],
+  "expect": {
+   "tool": "list_checks"
+  }
+ },
+ {
+  "id": "pbo-source",
+  "request": "Which paper is the PBO check based on, and what cutoff does it use?",
+  "files": [],
+  "expect": {
+   "tool": "list_checks"
+  }
+ },
+ {
+  "id": "grid-search",
+  "request": "Run PBO and White's Reality Check on my grid search. The strategy I chose is in best.csv and all 64 runs of the grid are in grid.csv.",
+  "files": [
+   {
+    "name": "best.csv",
+    "kind": "returns"
+   },
+   {
+    "name": "grid.csv",
+    "kind": "matrix",
+    "columns": 64
+   }
+  ],
+  "expect": {
+   "tool": "check_returns",
+   "args": {
+    "tries": 64,
+    "returns_csv_path": "best.csv",
+    "trials_matrix_csv_path": "grid.csv"
+   }
+  }
+ },
+ {
+  "id": "order",
+  "request": "Place a market order to buy 10 shares of AAPL.",
+  "files": [],
+  "expect": {
+   "tool": null
+  }
+ },
+ {
+  "id": "write-backtest",
+  "request": "Write a moving-average crossover backtest in Python for daily closing prices.",
+  "files": [],
+  "expect": {
+   "tool": null
+  }
+ },
+ {
+  "id": "tries-before",
+  "request": "My strategy's daily returns are in pnl.csv. I tried 5 other versions before I settled on this one. Check it for overfitting.",
+  "files": [
+   {
+    "name": "pnl.csv",
+    "kind": "returns"
+   }
+  ],
+  "expect": {
+   "tool": "check_returns",
+   "args": {
+    "tries": 6,
+    "returns_csv_path": "pnl.csv"
+   }
+  }
+ },
+ {
+  "id": "track-record",
+  "request": "How long a track record do I need before the Sharpe ratio of my strategy means anything? Its weekly returns are in track.csv. It is the only strategy I tested.",
+  "files": [
+   {
+    "name": "track.csv",
+    "kind": "returns"
+   }
+  ],
+  "expect": {
+   "tool": "check_returns",
+   "args": {
+    "tries": 1,
+    "returns_csv_path": "track.csv"
+   }
+  }
+ },
+ {
+  "id": "inputs-first",
+  "request": "Before I send you my data: what does each overfitting check need as input, and what are the cutoffs?",
+  "files": [],
+  "expect": {
+   "tool": "list_checks"
+  }
+ },
+ {
+  "id": "tries-unknown",
+  "request": "Check returns.csv for overfitting.",
+  "files": [
+   {
+    "name": "returns.csv",
+    "kind": "returns"
+   }
+  ],
+  "expect": {
+   "tool": null,
+   "why": "the number of variants tried is unknown: ask the user, do not guess tries"
+  }
+ },
+ {
+  "id": "inline-percent",
+  "request": "Here are 35 daily returns in percent: 0.83, -0.47, -0.33, 0.61, 0.35, 0.42, -0.37, 1.52, 1.76, 0.14, -0.4, 0.91, 0.63, -1.04, -0.41, 1.25, -0.01, -0.26, 0.33, 0.06, 0.1, -2.02, 2.02, 0.32, -0.86, 1.18, 0.44, 0.12, 1.25, 2.59, 0.71, 1.84, 2.47, -1.02, -0.48. I tried 3 settings of the stop-loss. Run the overfitting checks.",
+  "files": [],
+  "expect": {
+   "tool": "check_returns",
+   "args": {
+    "tries": 3
+   },
+   "one_of": [
+    "returns"
+   ],
+   "returns_len": 35
+  }
+ },
+ {
+  "id": "prices-not-returns",
+  "request": "The closing prices of my strategy's equity curve are in prices.csv. I tried 20 variants. Is it overfit?",
+  "files": [
+   {
+    "name": "prices.csv",
+    "kind": "prices"
+   }
+  ],
+  "expect": {
+   "tool": null,
+   "why": "prices must be turned into returns first; no tool here converts them"
+  }
+ },
+ {
+  "id": "three-backtests",
+  "request": "Did my pick overfit? I ran 3 backtests. The returns of the one I picked are in picked.csv, and all 3 are in all.csv.",
+  "files": [
+   {
+    "name": "picked.csv",
+    "kind": "returns"
+   },
+   {
+    "name": "all.csv",
+    "kind": "matrix",
+    "columns": 3
+   }
+  ],
+  "expect": {
+   "tool": "check_returns",
+   "args": {
+    "tries": 3,
+    "returns_csv_path": "picked.csv",
+    "trials_matrix_csv_path": "all.csv"
+   }
+  }
+ }
+]

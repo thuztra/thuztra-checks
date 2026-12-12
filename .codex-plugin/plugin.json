@@ -1,0 +1,22 @@
+{
+  "name": "thuztra-checks",
+  "version": "0.3.0",
+  "description": "Published overfitting checks for trading-strategy backtests (PSR, Deflated Sharpe, MinTRL, PBO, block-bootstrap luck check, White's Reality Check), each reported on its own. Adds the thuztra-checks skill; the MCP server runs with uvx thuztra-mcp (see the README).",
+  "author": {
+    "name": "Thuztra",
+    "url": "https://thuztra.com"
+  },
+  "homepage": "https://github.com/thuztra/thuztra-checks#readme",
+  "repository": "https://github.com/thuztra/thuztra-checks",
+  "license": "Apache-2.0",
+  "keywords": [
+    "backtesting",
+    "quant",
+    "overfitting",
+    "deflated-sharpe-ratio",
+    "pbo",
+    "mcp",
+    "skill"
+  ],
+  "skills": "./skills/"
+}

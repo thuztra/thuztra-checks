@@ -1,6 +1,27 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Notes for coding agents
 
+## First steps
+
+```bash
+thuztra-checks demo                 # the checks on bundled sample data: the tool works
+thuztra-checks doctor               # versions, and which MCP server command works here
+thuztra-checks check returns.csv --tries 30 --json
+```
+
+- `--json` prints one object that follows `schemas/check-output.v1.json`
+  (`schema_version` 1): a report, or `{"error": {"code", "message", "fix"}}`.
+- Exit codes: 0 the checks ran (read each status; 0 is not "passed"), 2 bad
+  input or arguments (stderr has `error:` and `fix:`), 3 internal error.
+  The npm launcher adds 127 (no uv) and 1 (uv older than 0.8.4).
+- MCP server: `uvx thuztra-mcp` needs uv; `npx -y thuztra-mcp@0.3.0` needs
+  Node and uv; without uv, `pipx install thuztra-mcp` and run `thuztra-mcp`.
+  Run `thuztra-checks doctor` before you write an MCP config.
+- Give returns, not prices. Prices, equity curves and gross returns (1 + r)
+  are refused with the fix.
+- Nothing leaves the machine at run time: the CLI and the stdio MCP server
+  make no network calls and send no telemetry.
+
 ## How to call it
 
 ```python
@@ -28,8 +49,8 @@ MCP server: `uvx thuztra-mcp` (stdio). This repo is also a Claude Code plugin
   trials; `thuztra.trial_sharpe_variance(M)` computes it from a trial matrix.
 - Bad input raises `thuztra.InputError`. In a report, such a check shows as
   "not run" with `passed=False`.
-- The CLI exits 0 when the checks ran and 2 on unusable input. Do not read
-  the exit code as a pass/fail signal.
+- The CLI exits 0 when the checks ran, 2 on unusable input and 3 on an
+  internal error. Do not read the exit code as a pass/fail signal.
 - Record trials in the JSON Lines journal (`thuztra.journal`,
   `docs/journal-format.md`) as you go.
 

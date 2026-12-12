@@ -3,7 +3,7 @@
   "name": "io.github.thuztra/thuztra-checks",
   "title": "thuztra checks",
   "description": "Published overfitting checks for strategy backtests, each reported on its own.",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "repository": {
     "url": "https://github.com/thuztra/thuztra-checks",
     "source": "github"
@@ -13,8 +13,18 @@
     {
       "registryType": "pypi",
       "identifier": "thuztra-mcp",
-      "version": "0.2.2",
+      "version": "0.3.0",
       "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      }
+    },
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "thuztra-mcp",
+      "version": "0.3.0",
+      "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
       }
