@@ -143,13 +143,14 @@ jobs:
             [ -f "$f" ] || { echo "missing $f: the release tag and the npm versions differ"; exit 1; }
             npm publish "$f" --access public
           done
-      # Each package must now carry a provenance attestation.
+      # Each package must now carry a provenance attestation. npm can take
+      # minutes to show a new version ("being processed"), so poll for 10 min.
       - run: |
           set -euo pipefail
           v="${GITHUB_REF_NAME#v}"
           for p in thuztra thuztra-checks thuztra-mcp; do
             a=""
-            for i in 1 2 3 4 5 6; do
+            for i in $(seq 1 60); do
               a="$(npm view "$p@$v" dist.attestations.provenance.predicateType 2>/dev/null || true)"
               [ -n "$a" ] && break
               sleep 10
