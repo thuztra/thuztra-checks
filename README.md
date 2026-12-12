@@ -32,7 +32,7 @@ thuztra-checks --version
 
 Machine-readable output: `thuztra-checks check returns.csv --tries 30 --json`
 prints one JSON object that follows
-[schemas/check-output.v1.json](schemas/check-output.v1.json)
+[schemas/check-output.v1.json](https://github.com/thuztra/thuztra-checks/blob/main/schemas/check-output.v1.json)
 (`schema_version` 1): a report, or an error with `code`, `message` and `fix`.
 Text stays the default output.
 
@@ -73,8 +73,12 @@ args = ["thuztra-mcp"]
 # or: command = "npx", args = ["-y", "thuztra-mcp@0.3.0"]
 ```
 
-The skill as a Codex plugin: `codex plugin marketplace add thuztra/thuztra-checks`,
-then install `thuztra-checks` from the plugin directory.
+The skill as a Codex plugin:
+
+```bash
+codex plugin marketplace add thuztra/thuztra-checks
+codex plugin add thuztra-checks@thuztra-checks
+```
 
 Cursor (`.cursor/mcp.json` in the project, or `~/.cursor/mcp.json`):
 
