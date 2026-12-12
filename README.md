@@ -67,7 +67,15 @@ pip install 'thuztra[mcp]' && thuztra-checks mcp      # or, in your own venv
 ```
 
 Claude Code plugin (the MCP server plus a skill that says when and how to
-use the checks): this repo is a plugin, see `.claude-plugin/plugin.json`.
+use the checks), from this repo:
+
+```bash
+/plugin install thuztra-checks --marketplace thuztra/thuztra-checks
+```
+
+On Claude Code versions before 2.1.275, run
+`/plugin marketplace add thuztra/thuztra-checks` first, then
+`/plugin install thuztra-checks@thuztra-checks`.
 Any agent that reads skills can add the skill with
 `npx skills add thuztra/thuztra-checks`. The skill for the Thuztra desktop
 app (`thuztra-backtest`) is in the

@@ -116,6 +116,16 @@ def test_module_form_keeps_its_own_name():
     assert proc.returncode == 0 and proc.stdout.startswith("usage: python -m thuztra")
 
 
+def test_marketplace_lists_this_plugin():
+    market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+    plugin = json.loads(PLUGIN.read_text(encoding="utf-8"))
+    (entry,) = market["plugins"]
+    assert entry["source"] == "./"
+    assert entry["name"] == plugin["name"] == market["name"]
+    assert entry["version"] == plugin["version"] == thuztra.__version__
+    assert entry["license"] == plugin["license"]
+
+
 def test_plugin_manifest_references_resolve():
     data = json.loads(PLUGIN.read_text(encoding="utf-8"))
     assert data["name"] == "thuztra-checks"
