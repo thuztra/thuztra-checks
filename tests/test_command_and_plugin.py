@@ -20,14 +20,15 @@ import pytest
 import thuztra
 
 ROOT = Path(__file__).resolve().parent.parent
-PLUGIN = ROOT / ".claude-plugin" / "plugin.json"
+PLUGIN_DIR = ROOT / "plugins" / "thuztra-checks"
+PLUGIN = PLUGIN_DIR / ".claude-plugin" / "plugin.json"
 SKILLS = ROOT / "skills"
 
 # Text an agent or a person reads for install and run steps.
 DOCS = [ROOT / "README.md", ROOT / "AGENTS.md", ROOT / "packages" / "thuztra-mcp" / "README.md",
         ROOT / "packages" / "thuztra-checks" / "README.md",
         *sorted((ROOT / "packages" / "npm").glob("*/README.md")),
-        *sorted(SKILLS.glob("*/SKILL.md"))]
+        *sorted(SKILLS.glob("*/SKILL.md")), *sorted((PLUGIN_DIR / "skills").glob("*/SKILL.md"))]
 
 
 def _scripts(pyproject: Path) -> dict[str, str]:
@@ -124,30 +125,27 @@ def test_marketplace_lists_this_plugin():
     market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
     plugin = json.loads(PLUGIN.read_text(encoding="utf-8"))
     (entry,) = market["plugins"]
-    assert entry["source"] == "./"
+    assert entry["source"] == "./plugins/thuztra-checks"
     assert entry["name"] == plugin["name"] == market["name"]
-    assert entry["version"] == plugin["version"] == thuztra.__version__
+    # The plugin has its own version (tests/test_plugin_launcher.py).
+    assert entry["version"] == plugin["version"]
     assert entry["license"] == plugin["license"]
 
 
 def test_plugin_manifest_references_resolve():
     data = json.loads(PLUGIN.read_text(encoding="utf-8"))
     assert data["name"] == "thuztra-checks"
-    assert data["version"] == thuztra.__version__
     assert data["repository"] == "https://github.com/thuztra/thuztra-checks"
     assert data["license"] == "Apache-2.0"
     # Only keys whose meaning is checked here; a new key needs a check first.
     assert set(data) == {"name", "version", "description", "author", "homepage",
-                         "repository", "license", "keywords", "mcpServers"}
-    # The MCP server: the same PyPI package and transport as server.json.
-    server = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
-    pkg = next(p for p in server["packages"] if p["registryType"] == "pypi")
-    assert data["mcpServers"] == {
-        "thuztra-checks": {"command": pkg["runtimeHint"], "args": [pkg["identifier"]]}}
-    assert pkg["transport"] == {"type": "stdio"}
-    # Skills: the default skills/ folder; each name matches its folder.
-    skills = sorted(SKILLS.glob("*/SKILL.md"))
-    assert [p.parent.name for p in skills] == ["thuztra-checks"]
+                         "repository", "license", "keywords", "icon", "privacyPolicyUrl",
+                         "network"}
+    # The MCP server is in the plugin's .mcp.json (tests/test_plugin_launcher.py).
+    # Skills: the default skills/ folder of the plugin, and the root copy for
+    # `npx skills add` and Codex; each name matches its folder.
+    skills = sorted(SKILLS.glob("*/SKILL.md")) + sorted((PLUGIN_DIR / "skills").glob("*/SKILL.md"))
+    assert [p.parent.name for p in skills] == ["thuztra-checks", "thuztra-checks"]
     for path in skills:
         text = path.read_text(encoding="utf-8")
         front = re.match(r"^---\n(.*?)\n---\n", text, re.DOTALL)
