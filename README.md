@@ -10,6 +10,89 @@ no telemetry. Depends on numpy and scipy only.
 Want to learn the method behind each check? The lessons and the course are at
 [Thuztra Learn](https://learn.thuztra.com/?ref=github).
 
+## For AI agents
+
+Install or run, one line per route:
+
+```bash
+uvx thuztra-checks check returns.csv --tries 30           # uv, no install
+pipx install thuztra-checks                               # own venv; then: thuztra-checks ...
+npx -y thuztra-checks@0.3.0 check returns.csv --tries 30  # npm launcher (needs Node AND uv)
+npx skills add thuztra/thuztra-checks                     # the skill, for agents that read skills
+```
+
+Check that the tool works before you touch user data, and check the machine:
+
+```bash
+thuztra-checks demo            # the checks on bundled sample data, same output every run
+thuztra-checks demo --json
+thuztra-checks doctor          # Python, package, MCP, uv and Node; says which MCP command works here
+thuztra-checks --version
+```
+
+Machine-readable output: `thuztra-checks check returns.csv --tries 30 --json`
+prints one JSON object that follows
+[schemas/check-output.v1.json](schemas/check-output.v1.json)
+(`schema_version` 1): a report, or an error with `code`, `message` and `fix`.
+Text stays the default output.
+
+Exit codes:
+
+| Code | Meaning |
+|------|---------|
+| 0 | The checks ran. Read each check's status; 0 does not mean they passed. |
+| 2 | Bad input or arguments. stderr has `error:` and a `fix:` line with the command or format that works. |
+| 3 | Internal error (a bug). Please report it at https://github.com/thuztra/thuztra-checks/issues |
+| 127, 1 | From the npm launcher only: uv is missing (127) or older than 0.8.4 (1). |
+
+MCP server: pick the line that works on your machine (`thuztra-checks doctor`
+tells you). `uvx` needs uv. `npx` needs Node and uv (the npm package runs the
+PyPI package through uv). Without uv, run `pipx install thuztra-mcp` and use
+the command `thuztra-mcp`.
+
+Claude Code:
+
+```bash
+claude mcp add thuztra -- uvx thuztra-mcp
+claude mcp add thuztra -- npx -y thuztra-mcp@0.3.0
+```
+
+Codex:
+
+```bash
+codex mcp add thuztra -- uvx thuztra-mcp
+codex mcp add thuztra -- npx -y thuztra-mcp@0.3.0
+```
+
+or in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.thuztra]
+command = "uvx"
+args = ["thuztra-mcp"]
+# or: command = "npx", args = ["-y", "thuztra-mcp@0.3.0"]
+```
+
+The skill as a Codex plugin: `codex plugin marketplace add thuztra/thuztra-checks`,
+then install `thuztra-checks` from the plugin directory.
+
+Cursor (`.cursor/mcp.json` in the project, or `~/.cursor/mcp.json`):
+
+```json
+{ "mcpServers": { "thuztra": { "command": "uvx", "args": ["thuztra-mcp"] } } }
+```
+
+or with Node and uv: `{ "mcpServers": { "thuztra": { "command": "npx", "args": ["-y", "thuztra-mcp@0.3.0"] } } }`
+
+Privacy: the CLI and the stdio MCP server run on your machine. At run time
+nothing leaves it: no network calls and no telemetry (a test blocks sockets
+and runs every module). Installing through pip, pipx, uvx or npx downloads
+the packages from PyPI or npm. The OpenTelemetry note under "MCP server"
+below applies to the MCP SDK.
+
+The command is `thuztra-checks`, never `thuztra`: on Linux, `thuztra` is the
+Thuztra desktop app.
+
 ## Install
 
 ```bash
@@ -23,7 +106,7 @@ Run it once without installing (needs [uv](https://docs.astral.sh/uv/)):
 
 ```bash
 uvx thuztra-checks check returns.csv --tries 30         # the thuztra-checks package pins thuztra
-npx -y thuztra-checks@0.2.2 check returns.csv --tries 30 # from npm: runs the same PyPI version through uv
+npx -y thuztra-checks@0.3.0 check returns.csv --tries 30 # from npm: runs the same PyPI version through uv
 ```
 
 The npm packages `thuztra`, `thuztra-checks` and `thuztra-mcp` are launchers:
@@ -32,6 +115,9 @@ or `UV_INDEX_URL` in your folder or shell is ignored). They never install a
 `thuztra` command, because that is the Thuztra desktop app's.
 
 ## 60-second example
+
+A complete script: save it as `example.py` and run `python example.py` after
+`pip install thuztra`. A test runs this exact block.
 
 ```python
 import numpy as np
@@ -52,6 +138,7 @@ Command line:
 ```bash
 thuztra-checks check returns.csv --tries 30
 thuztra-checks check returns.csv --tries 30 --trials-matrix trials.csv
+thuztra-checks check returns.csv --tries 30 --json   # schemas/check-output.v1.json
 ```
 
 `python -m thuztra check ...` runs the same command. The command is named
@@ -69,7 +156,7 @@ Cursor and other MCP clients), over stdio:
 
 ```bash
 uvx thuztra-mcp                      # the thuztra-mcp package pins thuztra[mcp]
-npx -y thuztra-mcp@0.2.2             # from npm, same server; pin the version in MCP configs
+npx -y thuztra-mcp@0.3.0             # from npm (needs Node and uv); pin the version in MCP configs
 pip install 'thuztra[mcp]' && thuztra-checks mcp      # or, in your own venv
 ```
 

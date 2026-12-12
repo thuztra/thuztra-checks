@@ -9,7 +9,8 @@ the `thuztra-mcp` command; the code is in `thuztra` (installed with its
 `mcp` extra, same version).
 
 ```bash
-uvx thuztra-mcp
+uvx thuztra-mcp                                     # needs uv
+pipx install thuztra-mcp                            # without uv; then run: thuztra-mcp
 ```
 
 Two tools: `check_returns` runs six published checks on per-period returns

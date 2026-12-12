@@ -1,6 +1,6 @@
 {
   "name": "thuztra",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Open overfitting checks for trading-strategy backtests: the thuztra-checks command (runs the thuztra Python package through uv).",
   "license": "Apache-2.0",
   "author": "Thuztra <team@thuztra.com>",

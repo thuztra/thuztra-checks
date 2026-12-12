@@ -1,0 +1,21 @@
+{
+  "name": "thuztra-checks",
+  "interface": {
+    "displayName": "thuztra checks"
+  },
+  "plugins": [
+    {
+      "name": "thuztra-checks",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity",
+      "description": "Published overfitting checks for trading-strategy backtests, each reported on its own, with a skill that says when and how to run them."
+    }
+  ]
+}

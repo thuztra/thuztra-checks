@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "thuztra"
-version = "0.2.2"
+version = "0.3.0"
 description = "Published overfitting checks for trading strategy backtests, each reported on its own."
 readme = "README.md"
 license = "Apache-2.0"

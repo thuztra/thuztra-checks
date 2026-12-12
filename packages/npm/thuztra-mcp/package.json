@@ -1,6 +1,7 @@
 {
   "name": "thuztra-mcp",
-  "version": "0.2.2",
+  "mcpName": "io.github.thuztra/thuztra-checks",
+  "version": "0.3.0",
   "description": "MCP server for the open thuztra overfitting checks (runs the thuztra-mcp Python package through uv, over stdio).",
   "license": "Apache-2.0",
   "author": "Thuztra <team@thuztra.com>",

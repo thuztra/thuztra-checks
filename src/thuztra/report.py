@@ -127,9 +127,7 @@ def render_report(results: list[CheckResult], n_trials: int | None,
 
     The last line is ``link`` (default ``THUZTRA_LINK``).
     """
-    lines = [f"thuztra {__version__} - published overfitting checks",
-             "Each check is shown on its own. They are not combined into one overall result.",
-             ""]
+    lines = [f"thuztra {__version__} - published overfitting checks", NOTE, ""]
     if n_trials is None:
         lines.append("Trial count: not given (self-reported, not verified)")
     else:
@@ -152,6 +150,33 @@ def render_report(results: list[CheckResult], n_trials: int | None,
     lines.append(SELF_REPORTED_NOTE)
     lines.append(link)
     return "\n".join(lines) + "\n"
+
+
+NOTE = "Each check is shown on its own. They are not combined into one overall result."
+
+
+def _num(v: float) -> float | None:
+    return v if math.isfinite(v) else None
+
+
+def report_data(results: list[CheckResult], n_trials: int, n_observations: int,
+                trial_matrix_columns: int | None, link: str = THUZTRA_LINK) -> dict:
+    """The report as plain data: the MCP structured result and the CLI's --json body.
+
+    Values that are not finite numbers become None, so the data is strict JSON.
+    """
+    return {
+        "thuztra_version": __version__,
+        "note": NOTE,
+        "trial_count": n_trials,
+        "trial_count_note": SELF_REPORTED_NOTE,
+        "observations": int(n_observations),
+        "trial_matrix_columns": trial_matrix_columns,
+        "checks": [{"name": r.name, "status": _status(r), "value": _num(r.value),
+                    "cutoff": _num(r.cutoff), "direction": r.direction, "reason": r.reason,
+                    "source": r.source, "lesson_slug": r.lesson_slug} for r in results],
+        "link": link,
+    }
 
 
 def check_report(returns, n_trials: int | None, trial_matrix=None,

@@ -7,7 +7,16 @@ import numpy as np
 
 
 class InputError(ValueError):
-    """Raised when input cannot give a meaningful check result."""
+    """Raised when input cannot give a meaningful check result.
+
+    ``str(exc)`` says what was wrong. ``fix``, when set, says the command or
+    format that works. Both are fixed texts and numbers from this package:
+    they never repeat a path, a header or a cell.
+    """
+
+    def __init__(self, message: str, fix: str | None = None):
+        super().__init__(message)
+        self.fix = fix
 
 
 def _require_finite_squares(arr: np.ndarray, what: str) -> None:
@@ -50,6 +59,30 @@ def as_returns(x, min_len: int = 3, what: str = "returns") -> np.ndarray:
         raise InputError(f"{what} contains NaN or infinite values")
     _require_finite_squares(arr, what)
     return arr
+
+
+PRICES_FIX = ("If they are prices, turn them into returns first: r = price / previous price - 1 "
+              "(pandas: df['close'].pct_change().dropna()). If they are gross returns, "
+              "subtract 1. If they are returns in percent, divide by 100.")
+
+
+def refuse_prices(arr, what: str = "returns") -> None:
+    """Raise if a series (or any column) looks like prices, not returns.
+
+    The rule: every value is above 0 and the median is above 0.5. A real
+    per-period return series has losing periods, or, when every period
+    gains (a cash-like series), returns far below 50% a period. Prices and
+    gross returns (1 + r) give a large Sharpe ratio that means nothing, so
+    they are refused instead of reported.
+    """
+    a = np.asarray(arr, dtype=float)
+    if a.size == 0:
+        return
+    cols = a.reshape(a.shape[0], -1)
+    if np.any(np.all(cols > 0, axis=0) & (np.median(cols, axis=0) > 0.5)):
+        raise InputError(f"the {what} values look like prices or gross returns (1 + r), not "
+                         "per-period returns: every value is above 0 and the median is "
+                         "above 0.5", fix=PRICES_FIX)
 
 
 def require_variation(arr: np.ndarray, what: str = "returns") -> None:

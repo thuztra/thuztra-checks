@@ -6,7 +6,7 @@ Open overfitting checks for trading-strategy backtests, as the
 through [uv](https://docs.astral.sh/uv/), which you need installed.
 
 ```bash
-npx -y thuztra@0.2.2 check returns.csv --tries 30
+npx -y thuztra@0.3.0 check returns.csv --tries 30
 ```
 
 `returns.csv` holds one column of per-period returns from any backtest.

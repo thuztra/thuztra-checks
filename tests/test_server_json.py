@@ -34,14 +34,36 @@ def test_server_json_consistent():
     assert f'"thuztra[mcp]=={version}"' in pkg_toml
     assert re.search(r'^thuztra-mcp = "thuztra_mcp:main"$', pkg_toml, re.MULTILINE)
     # Which package installs which command: test_command_and_plugin.py.
-    (pkg,) = data["packages"]
-    assert pkg["registryType"] == "pypi"
-    assert pkg["identifier"] == "thuztra-mcp"
-    assert pkg["version"] == version
-    assert pkg["transport"] == {"type": "stdio"}
+    # The same server from PyPI (uvx) and from npm (npx). The registry proves
+    # ownership by the README `mcp-name:` line (PyPI) and `mcpName` (npm).
+    pypi, npm = data["packages"]
+    assert pypi == {"registryType": "pypi", "identifier": "thuztra-mcp", "version": version,
+                    "runtimeHint": "uvx", "transport": {"type": "stdio"}}
+    assert npm == {"registryType": "npm", "registryBaseUrl": "https://registry.npmjs.org",
+                   "identifier": "thuztra-mcp", "version": version, "runtimeHint": "npx",
+                   "transport": {"type": "stdio"}}
+    npm_pkg = json.loads((ROOT / "packages" / "npm" / "thuztra-mcp" / "package.json")
+                         .read_text(encoding="utf-8"))
+    assert npm_pkg["mcpName"] == NAME and npm_pkg["version"] == version
     assert data["repository"]["url"] == "https://github.com/thuztra/thuztra-checks"
     for readme in (ROOT / "README.md", PKG / "README.md"):
         text = readme.read_text(encoding="utf-8")
         assert len(MCP_NAME_LINE.findall(text)) == 1, readme
         assert "mcp-name: io.github.thuztra/thuztra-checks-" not in text
     assert (PKG / "LICENSE").read_bytes() == (ROOT / "LICENSE").read_bytes()
+
+
+def test_registry_workflow_runs_after_a_release_and_checks_both_packages():
+    """v0.2.2 never reached the registry: its release run failed in publish-npm,
+    so this workflow was skipped. It must run after every successful release
+    run, and check that both packages it lists are live first."""
+    wf = (ROOT / ".github" / "workflows" / "mcp-registry.yml").read_text(encoding="utf-8")
+    assert re.search(r"workflow_run:\n\s+workflows: \[test-and-publish\]\n\s+types: \[completed\]", wf)
+    assert "github.event.workflow_run.conclusion == 'success'" in wf
+    assert "github.event.workflow_run.event == 'release'" in wf
+    assert "https://pypi.org/pypi/thuztra-mcp/${v}/json" in wf
+    assert "https://registry.npmjs.org/thuztra-mcp/${v}" in wf
+    assert wf.index("registry.npmjs.org/thuztra-mcp") < wf.index("./mcp-publisher publish")
+    publish = (ROOT / ".github" / "workflows" / "publish.yml").read_text(encoding="utf-8")
+    assert "name: test-and-publish" in publish
+    assert "release:\n    types: [published]" in publish

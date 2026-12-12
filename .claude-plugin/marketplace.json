@@ -12,7 +12,7 @@
       "name": "thuztra-checks",
       "source": "./",
       "description": "Published overfitting checks for trading-strategy backtests, each reported on its own: the thuztra-checks MCP server (uvx thuztra-mcp) and a skill.",
-      "version": "0.2.2",
+      "version": "0.3.0",
       "homepage": "https://github.com/thuztra/thuztra-checks#readme",
       "license": "Apache-2.0",
       "keywords": ["backtesting", "quant", "overfitting", "mcp", "skill"],

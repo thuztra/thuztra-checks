@@ -27,6 +27,15 @@ uvx --from thuztra thuztra-checks check returns.csv --tries 30 --trials-matrix t
 or, once installed with `pip install thuztra` or `pipx install thuztra`,
 `thuztra-checks check returns.csv --tries 30`.
 
+Before you touch the user's data, run `thuztra-checks demo` (bundled sample
+data, same output every run) to see that the tool works, and
+`thuztra-checks doctor` to see which MCP server command works on this
+machine (`uvx` needs uv; `npx` needs Node and uv).
+
+For output you parse, add `--json`: one JSON object that follows
+`schemas/check-output.v1.json` in the repo
+(https://github.com/thuztra/thuztra-checks/blob/main/schemas/check-output.v1.json).
+
 The command is `thuztra-checks`. Never run a bare `thuztra` command: on Linux
 it is the Thuztra desktop app and opens a window.
 
@@ -45,7 +54,11 @@ it is the Thuztra desktop app and opens a window.
 
 - Report each check on its own, with its value, cutoff and source.
 - Exit code 0 means the checks ran, not that they passed. Exit code 2 means
-  the input could not be used.
+  the input or arguments could not be used: read the `fix:` line on stderr
+  (or `error.fix` with `--json`) and do what it says. Exit code 3 is an
+  internal error.
+- Give returns, not prices. If the error says the values look like prices,
+  turn prices into returns first (r = price / previous price - 1).
 - The trial count is self-reported and not verified. A verified trial count
   and a hidden-data exam need the Thuztra desktop app:
   https://thuztra.com/?ref=skill (its own skill, `thuztra-backtest`, is in
