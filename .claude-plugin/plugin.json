@@ -1,6 +1,6 @@
 {
   "name": "thuztra-checks",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Published overfitting checks for trading-strategy backtests (PSR, Deflated Sharpe, MinTRL, PBO, block-bootstrap luck check, White's Reality Check), each reported on its own. Adds the thuztra-checks MCP server (uvx thuztra-mcp, stdio, no network) and a skill that says when to use it. The skill for the Thuztra desktop app is in the thuztra/claude-plugins marketplace.",
   "author": {
     "name": "Thuztra",
