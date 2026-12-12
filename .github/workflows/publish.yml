@@ -53,7 +53,7 @@ jobs:
       - run: uv build --out-dir dist/thuztra
       - run: uv build packages/thuztra-mcp --out-dir dist/thuztra-mcp
       - run: uv build packages/thuztra-checks --out-dir dist/thuztra-checks
-      - run: for p in thuztra thuztra-checks thuztra-mcp; do (cd packages/npm/$p && npm pack --pack-destination ../../../dist/npm); done
+      - run: mkdir -p dist/npm && for p in thuztra thuztra-checks thuztra-mcp; do (cd packages/npm/$p && npm pack --ignore-scripts --pack-destination ../../../dist/npm); done
       # The built files themselves: no `thuztra` command, npm tarball contents.
       - run: python3 scripts/check_dists.py dist
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
