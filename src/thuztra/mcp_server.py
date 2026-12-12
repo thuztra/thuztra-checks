@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""MCP server: ``python -m thuztra mcp`` (or the ``thuztra-mcp`` command).
+"""MCP server: ``thuztra-checks mcp``, ``python -m thuztra mcp`` or the ``thuztra-mcp`` command.
 
 Two tools, ``check_returns`` and ``list_checks``. Each check is reported on
 its own; the server never combines them. ``isError`` is set only when the

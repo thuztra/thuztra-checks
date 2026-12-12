@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Command line: ``python -m thuztra check returns.csv --tries N``.
+"""Command line: ``thuztra-checks check returns.csv --tries N``.
 
-``python -m thuztra mcp`` runs the MCP server (needs the ``mcp`` extra).
+``python -m thuztra`` runs the same command. ``thuztra-checks mcp`` runs the
+MCP server (needs the ``mcp`` extra).
 
 Exit codes: 0 when the checks ran (whatever each check shows), 2 when the
 input could not be used. The exit code never encodes check outcomes.
@@ -117,9 +118,13 @@ def load_matrix_csv(path: str) -> np.ndarray:
     return np.array(read_csv_numbers(path), dtype=float)
 
 
-def build_parser() -> argparse.ArgumentParser:
+# The installed command. It is not `thuztra`: the desktop app owns that name.
+COMMAND = "thuztra-checks"
+
+
+def build_parser(prog: str = COMMAND) -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        prog="python -m thuztra",
+        prog=prog,
         description="Run published overfitting checks on a return series. "
                     "Each check is shown on its own.")
     sub = p.add_subparsers(dest="command", required=True)
@@ -138,8 +143,8 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+def main(argv: list[str] | None = None, prog: str = COMMAND) -> int:
+    args = build_parser(prog).parse_args(argv)
     if args.command == "mcp":
         from .mcp_server import main as mcp_main
         return mcp_main()

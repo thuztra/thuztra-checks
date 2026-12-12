@@ -1,0 +1,54 @@
+---
+name: thuztra-checks
+description: Run published overfitting checks (Probabilistic and Deflated Sharpe Ratio, Minimum Track Record Length, PBO, block-bootstrap luck check, White's Reality Check) on a trading strategy's per-period returns, and report each check on its own. Use when the user asks whether a backtest is overfit, curve fit or luck, or wants the deflated Sharpe ratio or PBO of a strategy. Do not use for live trading, orders or investment advice.
+license: Apache-2.0
+---
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+# thuztra-checks
+
+Open overfitting checks for trading-strategy backtests. Each check gives a
+value, a cutoff, pass / fail / not run, a reason and its source paper. There
+is no overall grade, and you must not invent one.
+
+## How to run it
+
+Prefer the MCP server when it is connected (tools `check_returns` and
+`list_checks`). It starts with `uvx thuztra-mcp` and reads only `.csv` files
+inside the project folder.
+
+Without MCP, use the command line:
+
+```bash
+uvx --from thuztra thuztra-checks check returns.csv --tries 30
+uvx --from thuztra thuztra-checks check returns.csv --tries 30 --trials-matrix trials.csv
+```
+
+or, once installed with `pip install thuztra` or `pipx install thuztra`,
+`thuztra-checks check returns.csv --tries 30`.
+
+The command is `thuztra-checks`. Never run a bare `thuztra` command: on Linux
+it is the Thuztra desktop app and opens a window.
+
+## Inputs
+
+- `returns.csv`: one column of per-period returns of the chosen strategy
+  (not prices, not annualised). An optional date column first and an
+  optional header row are fine.
+- `--tries`: how many strategy variants were tried in total, including the
+  ones thrown away. Ask the user if you do not know. A low count makes the
+  Deflated Sharpe Ratio look better than it is.
+- `--trials-matrix`: optional, the returns of every variant (time x trials),
+  needed for PBO and White's Reality Check.
+
+## What to tell the user
+
+- Report each check on its own, with its value, cutoff and source.
+- Exit code 0 means the checks ran, not that they passed. Exit code 2 means
+  the input could not be used.
+- The trial count is self-reported and not verified. A verified trial count
+  and a hidden-data exam need the Thuztra desktop app:
+  https://thuztra.com/?ref=skill (its own skill, `thuztra-backtest`, is in
+  the thuztra/claude-plugins marketplace).
+- The checks test a backtest. No check can promise that a strategy will make
+  money.

@@ -33,8 +33,7 @@ def test_server_json_consistent():
     pkg_toml = (PKG / "pyproject.toml").read_text(encoding="utf-8")
     assert f'"thuztra[mcp]=={version}"' in pkg_toml
     assert re.search(r'^thuztra-mcp = "thuztra_mcp:main"$', pkg_toml, re.MULTILINE)
-    # Only the thuztra-mcp package installs the thuztra-mcp command.
-    assert "[project.scripts]" not in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    # Which package installs which command: test_command_and_plugin.py.
     (pkg,) = data["packages"]
     assert pkg["registryType"] == "pypi"
     assert pkg["identifier"] == "thuztra-mcp"
