@@ -2,7 +2,7 @@
 # as io.github.thuztra/thuztra-checks, after test-and-publish has put the same
 # version of thuztra-mcp on PyPI. Signs in with GitHub OIDC, so no key is stored.
 # Runs behind the "pypi" environment, so a reviewer approves each run.
-# Manual start (workflow_dispatch) lists the version in server.json on main.
+# Manual start (workflow_dispatch, main only) lists the version in server.json on main.
 name: mcp-registry
 
 on:
@@ -17,7 +17,7 @@ permissions:
 jobs:
   publish-registry:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'release')
     runs-on: ubuntu-latest
@@ -29,7 +29,7 @@ jobs:
       MCP_PUBLISHER_VERSION: v1.8.23
       MCP_PUBLISHER_SHA256: d338561760933e87af6dfce4673b0b9e76d2bb7b954f8d090a9285a77a2d449c
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 

@@ -22,8 +22,14 @@ pip install -e '.[test]'        # from a clone of this repo, with pytest
 Run it once without installing (needs [uv](https://docs.astral.sh/uv/)):
 
 ```bash
-uvx --from thuztra thuztra-checks check returns.csv --tries 30
+uvx thuztra-checks check returns.csv --tries 30         # the thuztra-checks package pins thuztra
+npx -y thuztra-checks@0.2.2 check returns.csv --tries 30 # from npm: runs the same PyPI version through uv
 ```
+
+The npm packages `thuztra`, `thuztra-checks` and `thuztra-mcp` are launchers:
+each runs one exact PyPI version through uv, from pypi.org only (any uv.toml
+or `UV_INDEX_URL` in your folder or shell is ignored). They never install a
+`thuztra` command, because that is the Thuztra desktop app's.
 
 ## 60-second example
 
@@ -63,6 +69,7 @@ Cursor and other MCP clients), over stdio:
 
 ```bash
 uvx thuztra-mcp                      # the thuztra-mcp package pins thuztra[mcp]
+npx -y thuztra-mcp@0.2.2             # from npm, same server; pin the version in MCP configs
 pip install 'thuztra[mcp]' && thuztra-checks mcp      # or, in your own venv
 ```
 

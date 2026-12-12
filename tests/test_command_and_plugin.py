@@ -25,6 +25,8 @@ SKILLS = ROOT / "skills"
 
 # Text an agent or a person reads for install and run steps.
 DOCS = [ROOT / "README.md", ROOT / "AGENTS.md", ROOT / "packages" / "thuztra-mcp" / "README.md",
+        ROOT / "packages" / "thuztra-checks" / "README.md",
+        *sorted((ROOT / "packages" / "npm").glob("*/README.md")),
         *sorted(SKILLS.glob("*/SKILL.md"))]
 
 
@@ -40,6 +42,8 @@ def test_packages_install_only_their_own_commands():
     assert _scripts(ROOT / "pyproject.toml") == {"thuztra-checks": "thuztra.cli:main"}
     assert _scripts(ROOT / "packages" / "thuztra-mcp" / "pyproject.toml") == {
         "thuztra-mcp": "thuztra_mcp:main"}
+    assert _scripts(ROOT / "packages" / "thuztra-checks" / "pyproject.toml") == {
+        "thuztra-checks": "thuztra_checks:main"}
 
 
 # A shell line that runs the bare `thuztra` command, e.g. "thuztra check x.csv"

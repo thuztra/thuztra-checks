@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: Apache-2.0
+# An alias so `uvx thuztra-checks` and `pip install thuztra-checks` work and the
+# name cannot be squatted. All code lives in the thuztra package; this package
+# only pins it to the same version and adds the same command.
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "thuztra-checks"
+version = "0.2.2"
+description = "Command for the thuztra overfitting checks: each check reported on its own."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Thuztra", email = "team@thuztra.com" }]
+dependencies = ["thuztra==0.2.2"]
+classifiers = [
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Office/Business :: Financial :: Investment",
+]
+
+[project.optional-dependencies]
+# `thuztra-checks mcp` needs the MCP SDK, as in the main package.
+mcp = ["thuztra[mcp]==0.2.2"]
+
+[project.urls]
+Homepage = "https://thuztra.com/?ref=oss"
+Repository = "https://github.com/thuztra/thuztra-checks"
+Issues = "https://github.com/thuztra/thuztra-checks/issues"
+
+[project.scripts]
+thuztra-checks = "thuztra_checks:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/thuztra_checks"]

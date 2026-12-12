@@ -1,7 +1,12 @@
 # Tests on every push and pull request. On a published GitHub release, the same
-# tests run, then both packages go to PyPI through trusted publishing (no token
-# is stored anywhere; PyPI trusts this workflow file in this repository):
-# first thuztra, then thuztra-mcp, which pins thuztra[mcp] to the same version.
+# tests run, then every package goes out through trusted publishing (no token
+# is stored anywhere; PyPI and npm trust this workflow file in this repository,
+# and each publish job waits for a reviewer in its GitHub environment):
+#   1. thuztra on PyPI
+#   2. thuztra-mcp and thuztra-checks on PyPI, which pin thuztra to the same version
+#   3. thuztra, thuztra-checks and thuztra-mcp on npm, which run those exact
+#      PyPI versions through uv (npm adds provenance on its own).
+# Every action is pinned to a commit; tests/test_workflows.py checks these rules.
 name: test-and-publish
 
 on:
@@ -21,10 +26,11 @@ jobs:
       matrix:
         python: ["3.10", "3.13"]
     env:
-      THUZTRA_REQUIRE_MCP: "1"   # the MCP tests fail instead of skipping
+      THUZTRA_REQUIRE_MCP: "1"    # the MCP tests fail instead of skipping
+      THUZTRA_REQUIRE_NODE: "1"   # the npm launcher tests fail instead of skipping
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
       - run: uv venv --python ${{ matrix.python }} && uv pip install -e ".[test,pandas,mcp]"
       - run: uv run --no-sync pytest -q
 
@@ -33,8 +39,8 @@ jobs:
   base-install:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
       - run: uv venv --python 3.13 && uv pip install -e ".[test]"
       - run: uv run --no-sync python -c "import importlib.util, sys; sys.exit(importlib.util.find_spec('mcp') is not None)"
       - run: uv run --no-sync pytest -q tests/test_base_install.py tests/test_no_network.py tests/test_report_cli.py
@@ -42,11 +48,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
       - run: uv build --out-dir dist/thuztra
       - run: uv build packages/thuztra-mcp --out-dir dist/thuztra-mcp
-      - uses: actions/upload-artifact@v4
+      - run: uv build packages/thuztra-checks --out-dir dist/thuztra-checks
+      - run: for p in thuztra thuztra-checks thuztra-mcp; do (cd packages/npm/$p && npm pack --pack-destination ../../../dist/npm); done
+      # The built files themselves: no `thuztra` command, npm tarball contents.
+      - run: python3 scripts/check_dists.py dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: dists
           path: dist/
@@ -59,11 +69,11 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: dists
           path: dist/
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
         with:
           packages-dir: dist/thuztra/
 
@@ -75,10 +85,75 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: dists
           path: dist/
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
         with:
           packages-dir: dist/thuztra-mcp/
+
+  publish-alias:
+    if: github.event_name == 'release'
+    needs: publish
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: dists
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+        with:
+          packages-dir: dist/thuztra-checks/
+
+  publish-npm:
+    if: github.event_name == 'release'
+    needs: [publish-mcp, publish-alias]
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: dists
+          path: dist/
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      # Trusted publishing needs npm 11.5.1 or newer.
+      - run: |
+          set -euo pipefail
+          need=11.5.1
+          have="$(npm --version)"
+          if [ "$(printf '%s\n%s\n' "$need" "$have" | sort -V | head -1)" != "$need" ]; then
+            npm install -g npm@11.6.2
+          fi
+          npm --version
+      # The tarballs built and checked in `build`, never a rebuild here.
+      - run: |
+          set -euo pipefail
+          v="${GITHUB_REF_NAME#v}"
+          for p in thuztra thuztra-checks thuztra-mcp; do
+            f="dist/npm/$p-$v.tgz"
+            [ -f "$f" ] || { echo "missing $f: the release tag and the npm versions differ"; exit 1; }
+            npm publish "$f" --access public
+          done
+      # Each package must now carry a provenance attestation.
+      - run: |
+          set -euo pipefail
+          v="${GITHUB_REF_NAME#v}"
+          for p in thuztra thuztra-checks thuztra-mcp; do
+            a=""
+            for i in 1 2 3 4 5 6; do
+              a="$(npm view "$p@$v" dist.attestations.provenance.predicateType 2>/dev/null || true)"
+              [ -n "$a" ] && break
+              sleep 10
+            done
+            [ -n "$a" ] || { echo "$p@$v has no provenance attestation"; exit 1; }
+            echo "$p@$v provenance: $a"
+          done

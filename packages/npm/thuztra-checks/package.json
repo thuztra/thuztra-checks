@@ -1,0 +1,41 @@
+{
+  "name": "thuztra-checks",
+  "version": "0.2.2",
+  "description": "The thuztra-checks command: open overfitting checks for trading-strategy backtests (runs the thuztra Python package through uv).",
+  "license": "Apache-2.0",
+  "author": "Thuztra <team@thuztra.com>",
+  "homepage": "https://thuztra.com/?ref=npm",
+  "bugs": {
+    "url": "https://github.com/thuztra/thuztra-checks/issues"
+  },
+  "files": [
+    "index.js"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "backtesting",
+    "overfitting",
+    "deflated-sharpe-ratio",
+    "quant",
+    "trading",
+    "mcp"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thuztra/thuztra-checks.git",
+    "directory": "packages/npm/thuztra-checks"
+  },
+  "bin": {
+    "thuztra-checks": "index.js"
+  },
+  "thuztra": {
+    "pypi": "thuztra",
+    "command": "thuztra-checks",
+    "exempt": [
+      "thuztra"
+    ],
+    "excludeNewer": "2026-12-12T00:00:00Z"
+  }
+}

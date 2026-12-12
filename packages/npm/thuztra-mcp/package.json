@@ -1,0 +1,42 @@
+{
+  "name": "thuztra-mcp",
+  "version": "0.2.2",
+  "description": "MCP server for the open thuztra overfitting checks (runs the thuztra-mcp Python package through uv, over stdio).",
+  "license": "Apache-2.0",
+  "author": "Thuztra <team@thuztra.com>",
+  "homepage": "https://thuztra.com/?ref=npm",
+  "bugs": {
+    "url": "https://github.com/thuztra/thuztra-checks/issues"
+  },
+  "files": [
+    "index.js"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "backtesting",
+    "overfitting",
+    "deflated-sharpe-ratio",
+    "quant",
+    "trading",
+    "mcp"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thuztra/thuztra-checks.git",
+    "directory": "packages/npm/thuztra-mcp"
+  },
+  "bin": {
+    "thuztra-mcp": "index.js"
+  },
+  "thuztra": {
+    "pypi": "thuztra-mcp",
+    "command": "thuztra-mcp",
+    "exempt": [
+      "thuztra-mcp",
+      "thuztra"
+    ],
+    "excludeNewer": "2026-12-12T00:00:00Z"
+  }
+}
