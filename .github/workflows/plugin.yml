@@ -1,0 +1,82 @@
+# The Claude Code plugin's launcher (plugins/thuztra-checks/): the uv.lock
+# that decides what code runs on users' machines. Read-only: no job here can
+# publish, push or hold an OIDC token. See scripts/plugin_lock.py and scripts/plugin_smoke.py.
+#   plugin-lock   every push and PR: the lock re-locks byte for byte from
+#                 scratch, holds only our release's thuztra files, PyPI still
+#                 lists only those, and a changed plugin raises its version.
+#   plugin-run    every push and PR: the server starts as Claude Code starts
+#                 it, on Linux, macOS (Apple silicon) and Windows, and on the
+#                 oldest uv the README names; it refuses a PYTHONPATH shadow
+#                 and a parent uv workspace.
+#   plugin-daily  schedule: a release of this repo not yet pinned after 72 h,
+#                 a lock cutoff older than 45 days, a known vulnerability in
+#                 a locked version, or changed PyPI files for the pin.
+name: plugin
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  plugin-lock:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          version: "0.12.3"
+      - run: python3 scripts/plugin_lock.py check
+      - name: a changed plugin raises its version
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then base="origin/$BASE_REF"; else base="$BEFORE"; fi
+          python3 scripts/plugin_lock.py version-raised "$base"
+
+  plugin-run:
+    if: github.event_name != 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, uv: "0.12.3", cases: "normal pythonpath workspace" }
+          - { os: macos-14, uv: "0.12.3", cases: "normal pythonpath workspace" }
+          - { os: windows-latest, uv: "0.12.3", cases: "normal pythonpath workspace" }
+          - { os: ubuntu-latest, uv: "0.6.12", cases: "normal" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          version: ${{ matrix.uv }}
+      - run: uv python install 3.12
+      - shell: bash
+        env:
+          CASES: ${{ matrix.cases }}
+        run: |
+          set -euo pipefail
+          for c in $CASES; do
+            uv run --no-project --no-config --python 3.12 scripts/plugin_smoke.py "$c"
+          done
+
+  plugin-daily:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: python3 scripts/plugin_lock.py daily
+        env:
+          GH_TOKEN: ${{ github.token }}

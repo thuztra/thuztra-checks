@@ -39,8 +39,17 @@ The command is `thuztra-checks`, never `thuztra`: on Linux `thuztra` is the
 Thuztra desktop app, and running it opens the app.
 
 MCP server: `uvx thuztra-mcp` (stdio). This repo is also a Claude Code plugin
-(`.claude-plugin/plugin.json`) with that server and the `thuztra-checks` skill
-(`skills/thuztra-checks/SKILL.md`).
+marketplace; the plugin is in `plugins/thuztra-checks/`, with the server
+started by `uv run` from a hash-pinned `uv.lock` and the `thuztra-checks`
+skill. The root `skills/thuztra-checks/SKILL.md` is the copy for
+`npx skills add` and Codex.
+
+After each release is published, pin it in the plugin:
+`python3 scripts/plugin_lock.py bump <version>` (it accepts only files this
+repo's publish run built), then open a PR. Once a month, or when the daily
+`plugin` job says so, run `python3 scripts/plugin_lock.py relock`. Never edit
+`plugins/thuztra-checks/uv.lock` or `plugins/pin.json` by hand: CI re-locks
+from scratch and fails on any difference.
 
 - Inputs are per-period returns (not prices, not annualised).
 - Pass the number of variants actually tried as `n_trials` / `--tries`.

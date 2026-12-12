@@ -79,3 +79,44 @@ def test_doctor_only_spawns_uv_version():
     kw = {k.arg: k.value for k in run.keywords}
     assert "shell" not in kw and "timeout" in kw
     assert isinstance(kw.get("stdin"), ast.Attribute) and kw["stdin"].attr == "DEVNULL"
+
+
+# The MCP server itself, over real stdio, with every network call refused by
+# an audit hook. This covers the MCP SDK path (httpx2, starlette, uvicorn,
+# opentelemetry, cryptography are imported at run time), which the import
+# probe above does not start.
+_SERVE_OFFLINE = r"""
+import sys
+NET = {"socket.connect", "socket.bind", "socket.sendto", "socket.sendmsg",
+       "socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyaddr",
+       "socket.getnameinfo", "http.client.connect", "urllib.Request"}
+def hook(event, args):
+    if event in NET:
+        sys.stderr.write(f"NETWORK-CALL {event} {args!r}\n")
+        raise RuntimeError("network access attempted")
+sys.addaudithook(hook)
+from thuztra.mcp_server import build_server
+build_server(None).run("stdio")
+"""
+
+
+def test_stdio_server_makes_no_network_calls(tmp_path):
+    import os
+    if os.environ.get("THUZTRA_REQUIRE_MCP") != "1":
+        import pytest
+        pytest.importorskip("mcp")
+    from test_mcp_stdio import StdioServer, _handshake, _returns
+    srv = StdioServer([sys.executable, "-c", _SERVE_OFFLINE], cwd=tmp_path)
+    try:
+        _handshake(srv)
+        srv.send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+        assert len(srv.wait_for(2)["result"]["tools"]) == 2
+        srv.send({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                  "params": {"name": "check_returns", "arguments": {"returns": _returns(), "tries": 3}}})
+        assert srv.wait_for(3)["result"].get("isError") in (None, False)
+        srv.send({"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                  "params": {"name": "list_checks", "arguments": {}}})
+        assert srv.wait_for(4)["result"].get("isError") in (None, False)
+    finally:
+        srv.close()
+    assert b"NETWORK-CALL" not in srv.stderr, srv.stderr[-2000:]

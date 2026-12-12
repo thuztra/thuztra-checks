@@ -84,7 +84,8 @@ Privacy: the CLI and the stdio MCP server run on your machine. At run time
 nothing leaves it: no network calls and no telemetry (a test blocks sockets
 and runs every module). Installing through pip, pipx, uvx or npx downloads
 the packages from PyPI or npm. The OpenTelemetry note under "MCP server"
-below applies to the MCP SDK.
+below applies to the MCP SDK. The Claude Code plugin has its own Privacy
+Policy in [plugins/thuztra-checks/README.md](plugins/thuztra-checks/README.md).
 
 The command is `thuztra-checks`, never `thuztra`: on Linux, `thuztra` is the
 Thuztra desktop app.
@@ -157,7 +158,10 @@ pip install 'thuztra[mcp]' && thuztra-checks mcp      # or, in your own venv
 ```
 
 Claude Code plugin (the MCP server plus a skill that says when and how to
-use the checks), from this repo:
+use the checks), from this repo. It lives in `plugins/thuztra-checks/` and
+starts the server with `uv run` from a lock that pins every package by hash.
+It needs uv 0.6.12 or newer and Python 3.12 or newer, on Linux, Windows or an
+Apple silicon Mac; see [its README](plugins/thuztra-checks/README.md).
 
 ```bash
 /plugin install thuztra-checks --marketplace thuztra/thuztra-checks
