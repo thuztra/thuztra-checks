@@ -433,6 +433,11 @@ def test_workflow_npm_publish_rules():
     assert 'npm publish "$f"' in body and "dist/npm/$p-$v.tgz" in body  # the checked tarballs
     assert "--provenance false" not in body and "NPM_CONFIG_PROVENANCE" not in body
     assert "dist.attestations" in body
+    # v0.2.2: a 60 s poll went red while npm was still processing the upload.
+    # The post-publish poll must wait at least 5 minutes in total.
+    m = re.search(r"for i in \$\(seq 1 (\d+)\); do\n(?:.*\n)*?\s*sleep (\d+)", body)
+    assert m, "the provenance poll must be: for i in $(seq 1 N); do ... sleep S"
+    assert int(m.group(1)) * int(m.group(2)) >= 300
     assert "python3 scripts/check_dists.py dist" in jobs["build"]
 
 
