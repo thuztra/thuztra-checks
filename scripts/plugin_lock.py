@@ -10,9 +10,12 @@ changes that lock, and CI runs its checks.
                     whose publish.yml run passed, and PyPI must list exactly
                     the files that run built, with the same sha256.
   relock            the monthly full re-lock: same thuztra, new cutoff.
-  check             CI: the lock re-locks byte for byte from scratch, its
-                    thuztra files are the ones in plugins/pin.json, and PyPI
-                    still lists exactly those files.
+  check [--base R]  CI: the lock re-locks byte for byte from scratch, its
+                    thuztra files are the ones in plugins/pin.json, PyPI
+                    still lists exactly those files, the cutoff is at least
+                    7 days in the past, and pin.json's release record is
+                    re-derived from GitHub the way bump derives it (skipped
+                    only when that record is unchanged from git ref R).
   daily             CI on a schedule: a newer release of this repo is not yet
                     pinned (after 72 h), the cutoff is older than 45 days, a
                     locked version has a known vulnerability (OSV), or PyPI's
@@ -50,6 +53,18 @@ MANIFEST = PLUGIN / ".claude-plugin" / "plugin.json"
 INDEX = "https://pypi.org/simple"
 FILES_HOST = "https://files.pythonhosted.org/packages/"
 COOLDOWN = dt.timedelta(days=7)
+CLOCK_SKEW = dt.timedelta(minutes=10)
+# Every pin.json field and what re-checks it in CI. A field that only bump
+# derives from GitHub belongs to "provenance": `check` re-derives it with the
+# same function (release_record), so the two cannot drift. A test holds this
+# table to pin.json, so a new field cannot be added without a checker.
+PROVENANCE_KEYS = ("thuztra", "files", "release", "exclude_newer_thuztra")
+PIN_FIELDS = {
+    "uv": "check_uv: check runs with exactly this uv",
+    **{k: "provenance: release_record, via provenance_problems" for k in PROVENANCE_KEYS},
+    "exclude_newer": "cooldown_problems, and the lock's own cutoff (static_problems)",
+    "locked_at": "cooldown_problems",
+}
 RELOCK_AFTER = dt.timedelta(days=45)
 GRACE = dt.timedelta(hours=72)
 # A version with a published advisory, so an empty OSV answer is never
@@ -98,7 +113,9 @@ def http_json(url: str, data: dict | None = None) -> dict:
 
 
 def gh_json(path: str) -> dict:
-    out = subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True)
+    out = subprocess.run(["gh", "api", path], capture_output=True, text=True)
+    if out.returncode != 0:
+        raise ProvenanceError(f"gh api {path} failed: {out.stderr.strip()[-300:]}")
     return json.loads(out.stdout)
 
 
@@ -161,6 +178,45 @@ def pick_publish_run(runs: list[dict], sha: str) -> dict | None:
           and r.get("conclusion") == "success"
           and r.get("path", "").endswith(".github/workflows/publish.yml")]
     return max(ok, key=lambda r: r["updated_at"]) if ok else None
+
+
+class ProvenanceError(Exception):
+    """The release record cannot be derived from GitHub."""
+
+
+def download_dists(run_id: int) -> dict[str, str]:
+    """{filename: sha256} of the thuztra files a publish run built."""
+    with tempfile.TemporaryDirectory() as tmp:
+        r = subprocess.run(["gh", "run", "download", str(run_id), "--repo", REPO, "-n", "dists",
+                            "-D", tmp], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise ProvenanceError(f"cannot download the dists artifact of publish run {run_id}: "
+                                  f"{r.stderr.strip()[-300:]}")
+        return {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                for p in (Path(tmp) / "thuztra").iterdir()}
+
+
+def release_record(version: str, run_id: int, gh=gh_json, download=download_dists) -> dict:
+    """pin.json's provenance fields (PROVENANCE_KEYS) for thuztra ``version``,
+    derived from GitHub alone: release v<version> of this repo, its commit,
+    publish run ``run_id`` (a successful publish.yml run of that release, in
+    this repo) and the files that run built. bump writes these fields and
+    check re-derives them with this same function."""
+    tag = f"v{version}"
+    release = gh(f"repos/{REPO}/releases/tags/{tag}")
+    if release.get("draft") or release.get("prerelease"):
+        raise ProvenanceError(f"{tag} is a draft or prerelease")
+    sha = gh(f"repos/{REPO}/commits/{tag}")["sha"]
+    run = gh(f"repos/{REPO}/actions/runs/{run_id}")
+    repos = {(run.get("repository") or {}).get("full_name"),
+             (run.get("head_repository") or {}).get("full_name")}
+    if (pick_publish_run([run], sha) is None or run.get("head_branch") != tag
+            or repos != {REPO}):
+        raise ProvenanceError(f"run {run_id} is not a successful publish.yml release run "
+                              f"of {tag} ({sha}) in {REPO}")
+    return {"thuztra": version, "files": download(run_id),
+            "release": {"tag": tag, "commit": sha, "publish_run": run_id},
+            "exclude_newer_thuztra": iso(utc(run["updated_at"]))}
 
 
 def lock_diff(old: dict, new: dict) -> list[str]:
@@ -232,6 +288,9 @@ def relock_and_write(pin: dict, now: dt.datetime) -> None:
     day = now.replace(hour=0, minute=0, second=0, microsecond=0)
     pin["exclude_newer"] = iso(day - COOLDOWN)
     pin["locked_at"] = iso(now)
+    problems = cooldown_problems(pin, now)
+    if problems:  # the same rule check enforces; cannot fail for the values above
+        raise SystemExit("refused: " + "; ".join(problems))
     write_launcher(pin["thuztra"])
     data = make_lock(PLUGIN / "pyproject.toml", pin["exclude_newer"], pin["exclude_newer_thuztra"])
     (PLUGIN / "uv.lock").write_bytes(data)
@@ -248,26 +307,21 @@ def relock_and_write(pin: dict, now: dt.datetime) -> None:
 def cmd_bump(version: str, now: dt.datetime) -> None:
     pin = load_pin() if PIN.exists() else {"uv": "0.12.3"}
     check_uv(pin["uv"])
-    release = gh_json(f"repos/{REPO}/releases/tags/v{version}")
-    if release.get("draft") or release.get("prerelease"):
-        raise SystemExit(f"refused: v{version} is a draft or prerelease")
     sha = gh_json(f"repos/{REPO}/commits/v{version}")["sha"]
     runs = gh_json(f"repos/{REPO}/actions/workflows/publish.yml/runs?event=release&head_sha={sha}"
                    "&per_page=50")["workflow_runs"]
     run = pick_publish_run(runs, sha)
     if run is None:
         raise SystemExit(f"refused: no successful publish.yml release run for v{version} ({sha})")
-    with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run(["gh", "run", "download", str(run["id"]), "--repo", REPO, "-n", "dists",
-                        "-D", tmp], check=True)
-        built = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-                 for p in (Path(tmp) / "thuztra").iterdir()}
-    problems = compare_files(built, pypi_files("thuztra", version), f"PyPI thuztra {version}")
+    try:
+        record = release_record(version, run["id"])
+    except ProvenanceError as e:
+        raise SystemExit(f"refused: {e}") from None
+    problems = compare_files(record["files"], pypi_files("thuztra", version),
+                             f"PyPI thuztra {version}")
     if problems:
         raise SystemExit("refused: " + "; ".join(problems))
-    pin.update({"thuztra": version, "files": built,
-                "release": {"tag": f"v{version}", "commit": sha, "publish_run": run["id"]},
-                "exclude_newer_thuztra": iso(utc(run["updated_at"]))})
+    pin.update(record)
     relock_and_write(pin, now)
 
 
@@ -299,6 +353,46 @@ def static_problems(pin: dict, lock: dict) -> list[str]:
     return problems
 
 
+def cooldown_problems(pin: dict, now: dt.datetime) -> list[str]:
+    """The 7-day cooldown, measured against the clock, not against pin.json's
+    own locked_at (which a PR can set to any date)."""
+    problems = []
+    if utc(pin["locked_at"]) > now + CLOCK_SKEW:
+        problems.append(f"pin.json locked_at {pin['locked_at']} is in the future")
+    if utc(pin["exclude_newer"]) > now - COOLDOWN:
+        problems.append(f"the cutoff {pin['exclude_newer']} is less than 7 days ago, so packages "
+                        "uploaded in the last 7 days could be locked. "
+                        "Run: python3 scripts/plugin_lock.py relock")
+    return problems
+
+
+def base_pin(base: str | None) -> dict | None:
+    """pin.json at git ref ``base``; None when there is no base or no pin.json
+    there (then check re-derives everything)."""
+    if not base:
+        return None
+    r = subprocess.run(["git", "show", f"{base}:plugins/pin.json"], cwd=ROOT,
+                       capture_output=True, text=True)
+    return json.loads(r.stdout) if r.returncode == 0 else None
+
+
+def provenance_problems(pin: dict, base: dict | None, derive=None) -> list[str]:
+    """pin.json's provenance fields equal what release_record derives from
+    GitHub. Skipped only when they are unchanged from the base ref, which
+    passed this check when it merged (publish artifacts expire, so an old,
+    unchanged pin cannot always be re-derived)."""
+    mine = {k: pin.get(k) for k in PROVENANCE_KEYS}
+    if base is not None and {k: base.get(k) for k in PROVENANCE_KEYS} == mine:
+        print("note: pin.json's release record is unchanged from the base ref; not re-derived")
+        return []
+    try:
+        theirs = (derive or release_record)(str(pin["thuztra"]), int(pin["release"]["publish_run"]))
+    except (ProvenanceError, KeyError, TypeError, ValueError) as e:
+        return [f"pin.json's release record cannot be re-derived from GitHub: {e}"]
+    return [f"pin.json {k} is {mine[k]!r}, but GitHub's release v{pin['thuztra']} and its "
+            f"publish run give {theirs[k]!r}" for k in PROVENANCE_KEYS if mine[k] != theirs[k]]
+
+
 def reproduce_problems(pin: dict) -> list[str]:
     committed = (PLUGIN / "uv.lock").read_bytes()
     fresh = make_lock(PLUGIN / "pyproject.toml", pin["exclude_newer"], pin["exclude_newer_thuztra"])
@@ -311,11 +405,13 @@ def reproduce_problems(pin: dict) -> list[str]:
             "(edited by hand, or an upstream file was yanked or deleted):"] + (diff or ["  bytes differ"])
 
 
-def cmd_check() -> int:
+def cmd_check(now: dt.datetime, base: str | None) -> int:
     pin = load_pin()
     check_uv(pin["uv"])
     lock = load_lock(PLUGIN / "uv.lock")
     problems = static_problems(pin, lock)
+    problems += cooldown_problems(pin, now)
+    problems += provenance_problems(pin, base_pin(base))
     problems += reproduce_problems(pin)
     problems += compare_files(pin["files"], pypi_files("thuztra", pin["thuztra"]),
                               f"PyPI thuztra {pin['thuztra']}")
@@ -420,7 +516,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("bump").add_argument("version")
     sub.add_parser("relock")
-    sub.add_parser("check")
+    sub.add_parser("check").add_argument("--base")
     sub.add_parser("daily")
     sub.add_parser("version-raised").add_argument("base")
     args = ap.parse_args(argv)
@@ -432,7 +528,7 @@ def main(argv: list[str] | None = None) -> int:
         cmd_relock(now)
         return 0
     if args.cmd == "check":
-        return cmd_check()
+        return cmd_check(now, args.base)
     if args.cmd == "daily":
         return cmd_daily(now)
     return cmd_version_raised(args.base)

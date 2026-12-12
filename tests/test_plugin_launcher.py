@@ -164,6 +164,149 @@ def test_static_check_is_red_on_a_short_cooldown():
     assert "the cutoff is less than 7 days before the lock date" in plugin_lock.static_problems(pin, LOCK)
 
 
+# Round 2 (b): `check` re-runs bump's provenance and the cooldown -------------
+NOW = dt.datetime(2026, 12, 20, tzinfo=dt.timezone.utc)
+TRUTH = {k: PIN[k] for k in plugin_lock.PROVENANCE_KEYS}  # what GitHub says for 0.3.0
+
+
+def _github(run_id=PIN["release"]["publish_run"], **run_kw):
+    """A fake `gh api` for release v0.3.0 and its publish run."""
+    run = {"id": run_id, "head_sha": PIN["release"]["commit"], "event": "release",
+           "conclusion": "success", "path": ".github/workflows/publish.yml",
+           "head_branch": PIN["release"]["tag"], "updated_at": PIN["exclude_newer_thuztra"],
+           "repository": {"full_name": plugin_lock.REPO},
+           "head_repository": {"full_name": plugin_lock.REPO}, **run_kw}
+    answers = {
+        f"repos/{plugin_lock.REPO}/releases/tags/v0.3.0": {"draft": False, "prerelease": False},
+        f"repos/{plugin_lock.REPO}/commits/v0.3.0": {"sha": PIN["release"]["commit"]},
+        f"repos/{plugin_lock.REPO}/actions/runs/{PIN['release']['publish_run']}": run,
+    }
+
+    def gh(path):
+        if path not in answers:
+            raise plugin_lock.ProvenanceError(f"404 {path}")
+        return answers[path]
+    return gh
+
+
+def _dists(run_id):
+    return dict(PIN["files"])
+
+
+def test_release_record_derives_exactly_the_provenance_fields():
+    rec = plugin_lock.release_record("0.3.0", PIN["release"]["publish_run"], _github(), _dists)
+    assert rec == TRUTH
+
+
+@pytest.mark.parametrize("run_kw", [
+    {"conclusion": "failure"}, {"event": "push"}, {"head_sha": "0" * 40},
+    {"head_branch": "main"}, {"path": ".github/workflows/other.yml"},
+    {"head_repository": {"full_name": "someone/thuztra-checks"}},
+])
+def test_release_record_refuses_a_run_that_is_not_our_release_publish(run_kw):
+    with pytest.raises(plugin_lock.ProvenanceError):
+        plugin_lock.release_record("0.3.0", PIN["release"]["publish_run"], _github(**run_kw), _dists)
+
+
+def test_check_is_red_on_the_verifier_provenance_tamper():
+    # verify-16/tamper.py provenance: the release record is replaced, the lock is untouched.
+    pin = dict(PIN, release={"tag": "v0.3.0", "commit": "0" * 40, "publish_run": 1})
+    derive = lambda v, r: plugin_lock.release_record(v, r, _github(), _dists)  # noqa: E731
+    problems = plugin_lock.provenance_problems(pin, None, derive)
+    assert problems and "cannot be re-derived" in problems[0]
+    assert plugin_lock.provenance_problems(PIN, None, derive) == []
+
+
+def test_provenance_is_skipped_only_when_unchanged_from_the_base():
+    def derive(v, r):
+        raise AssertionError("re-derived")
+    assert plugin_lock.provenance_problems(PIN, dict(PIN), derive) == []
+    changed = dict(PIN, files={**PIN["files"], "thuztra-0.3.0.tar.gz": "0" * 64})
+    with pytest.raises(AssertionError):  # a changed record is always re-derived
+        plugin_lock.provenance_problems(changed, dict(PIN), derive)
+    # A base change to an unrelated field (a relock) does not skip re-checking a changed record.
+    with pytest.raises(AssertionError):
+        plugin_lock.provenance_problems(changed, dict(PIN, locked_at="2026-12-01T00:00:00Z"), derive)
+
+
+def test_cooldown_is_measured_against_the_clock():
+    assert plugin_lock.cooldown_problems(PIN, NOW) == []
+    # verify-16/cooldown.sh: a consistent bump PR, cutoff = now, locked_at 8 days ahead.
+    now = NOW
+    pin = dict(PIN, exclude_newer=plugin_lock.iso(now),
+               locked_at=plugin_lock.iso(now + dt.timedelta(days=8)))
+    assert plugin_lock.static_problems(pin, _lock_for(pin)) == []  # the old check passed this
+    problems = plugin_lock.cooldown_problems(pin, now)
+    assert any("in the future" in p for p in problems)
+    assert any("less than 7 days ago" in p for p in problems)
+    # locked_at honest, cutoff 6 days old: still red.
+    six = dict(PIN, exclude_newer=plugin_lock.iso(now - dt.timedelta(days=6)), locked_at=plugin_lock.iso(now))
+    assert any("less than 7 days ago" in p for p in plugin_lock.cooldown_problems(six, now))
+
+
+def _lock_for(pin):
+    """The lock a matching PR would commit: its cutoffs and thuztra files agree with ``pin``."""
+    lock = json.loads(json.dumps(LOCK))
+    lock["options"]["exclude-newer"] = pin["exclude_newer"]
+    lock["options"]["exclude-newer-package"]["thuztra"] = pin["exclude_newer_thuztra"]
+    pkg = next(p for p in lock["package"] if p["name"] == "thuztra")
+    pkg["version"] = pin["thuztra"]
+    base = "https://files.pythonhosted.org/packages/00/00/"
+    sd = next(n for n in pin["files"] if n.endswith(".tar.gz"))
+    pkg["sdist"] = {"url": base + sd, "hash": "sha256:" + pin["files"][sd]}
+    pkg["wheels"] = [{"url": base + n, "hash": "sha256:" + h}
+                     for n, h in pin["files"].items() if n.endswith(".whl")]
+    return lock
+
+
+# Every pin.json field, with a hostile value a PR could commit together with a
+# matching lock and a matching PyPI (a PyPI takeover). Class check: each one
+# must turn `check` red. A new pin.json field must be added here and to
+# plugin_lock.PIN_FIELDS with the check that re-derives it.
+HOSTILE = {
+    "uv": "0.11.0",
+    "thuztra": "0.3.1",
+    "files": {**PIN["files"], "thuztra-0.3.0-py3-none-any.whl": "e" * 64},
+    "release": {"tag": "v0.3.0", "commit": "0" * 40, "publish_run": 1},
+    "exclude_newer_thuztra": "2026-12-19T00:00:00Z",
+    "exclude_newer": "2026-12-19T00:00:00Z",
+    "locked_at": "2026-12-28T00:00:00Z",
+}
+
+
+def test_every_pin_field_has_a_checker_and_a_hostile_case():
+    assert set(PIN) == set(plugin_lock.PIN_FIELDS) == set(HOSTILE), (
+        "a pin.json field changed: add it to plugin_lock.PIN_FIELDS with the check that "
+        "re-derives it, and to HOSTILE here")
+
+
+def _check_with(monkeypatch, pin):
+    """cmd_check on ``pin`` with a matching lock and PyPI; GitHub tells the truth."""
+    monkeypatch.setattr(plugin_lock, "load_pin", lambda: pin)
+    monkeypatch.setattr(plugin_lock, "load_lock", lambda path: _lock_for(pin))
+    monkeypatch.setattr(plugin_lock, "make_lock", lambda *a: LOCK_PATH.read_bytes())
+    monkeypatch.setattr(plugin_lock, "pypi_files", lambda name, version: dict(pin["files"]))
+    monkeypatch.setattr(plugin_lock, "release_record", lambda v, r: dict(TRUTH))
+
+    def check_uv(want):  # CI installs exactly PIN["uv"]
+        if want != PIN["uv"]:
+            raise SystemExit(f"uv {want} wanted, {PIN['uv']} found")
+    monkeypatch.setattr(plugin_lock, "check_uv", check_uv)
+    try:
+        return plugin_lock.cmd_check(NOW, None)
+    except SystemExit as e:
+        return e.code or 1
+
+
+def test_check_harness_is_green_on_the_committed_pin(monkeypatch):
+    assert _check_with(monkeypatch, dict(PIN)) == 0
+
+
+@pytest.mark.parametrize("field", sorted(HOSTILE))
+def test_check_is_red_on_every_hostile_pin_field(monkeypatch, field):
+    assert _check_with(monkeypatch, dict(PIN, **{field: HOSTILE[field]})) != 0
+
+
 def test_lock_diff_names_a_tampered_edge():
     bad = json.loads(json.dumps(LOCK))
     pkg = next(p for p in bad["package"] if p["name"] == "annotated-types")
@@ -374,7 +517,9 @@ def test_plugin_workflow_is_read_only_and_pins_uv():
         assert f"\n  {job}\n" in text, job
     assert f'version: "{PIN["uv"]}"' in text  # the lock is checked with the uv that made it
     assert f'uv: "{PIN["uv"]}"' in text and 'uv: "0.6.12"' in text  # and the README's floor runs
-    assert "python3 scripts/plugin_lock.py check" in text
+    assert 'python3 scripts/plugin_lock.py check --base "$BASE"' in text
+    lock_job = text.split("\n  plugin-lock:\n", 1)[1].split("\n  plugin-run:\n", 1)[0]
+    assert "GH_TOKEN: ${{ github.token }}" in lock_job  # check re-derives the release record
     assert "python3 scripts/plugin_lock.py daily" in text
     assert "python3 scripts/plugin_lock.py version-raised" in text
 
