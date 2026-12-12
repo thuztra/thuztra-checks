@@ -6,7 +6,7 @@
 #   2. thuztra-mcp and thuztra-checks on PyPI, which pin thuztra to the same version
 #   3. thuztra, thuztra-checks and thuztra-mcp on npm, which run those exact
 #      PyPI versions through uv (npm adds provenance on its own).
-# Every action is pinned to a commit; tests/test_workflows.py checks these rules.
+# Every action is pinned to a commit; tests/test_names_and_npm.py (test_workflow_*) checks these rules.
 name: test-and-publish
 
 on:
