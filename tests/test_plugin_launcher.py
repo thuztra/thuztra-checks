@@ -14,12 +14,14 @@ import json
 import re
 import struct
 import sys
-import tomllib
 from pathlib import Path
 
 import pytest
 
 import thuztra
+
+# tomllib is Python 3.11+; the plugin needs 3.12, the package supports 3.10.
+tomllib = pytest.importorskip("tomllib")
 
 ROOT = Path(__file__).resolve().parent.parent
 PLUGIN = ROOT / "plugins" / "thuztra-checks"
@@ -31,7 +33,7 @@ MARKET = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(enc
 WORKFLOWS = ROOT / ".github" / "workflows"
 
 sys.path.insert(0, str(ROOT / "scripts"))
-import plugin_lock  # noqa: E402
+import plugin_lock  # noqa: E402  (needs tomllib: after the skip above)
 
 R = "${CLAUDE_PLUGIN_ROOT}"
 # The directory checklist's Python entry, word for word, options in its order.
@@ -381,3 +383,53 @@ def test_publish_workflow_triggers_unchanged():
     text = (WORKFLOWS / "publish.yml").read_text(encoding="utf-8")
     on = text.split("\non:\n", 1)[1].split("\n\n", 1)[0]
     assert re.findall(r"^  (\w+):", on, re.MULTILINE) == ["push", "pull_request", "release"]
+
+
+# Round 1 finding: `macos-14` was no longer served ("The configuration
+# 'macos-14-arm64-us-default' is not supported"), so the job was cancelled.
+# Class check: every runner label in every workflow is one GitHub keeps
+# serving as images move on.
+RUNNERS = {"ubuntu-latest", "macos-latest", "windows-latest"}
+
+
+def runner_labels(text):
+    return set(re.findall(r"runs-on: ([\w.-]+)", text)) | set(re.findall(r"\bos: ([\w.-]+)", text))
+
+
+@pytest.mark.parametrize("wf", sorted(WORKFLOWS.glob("*.yml")), ids=lambda p: p.name)
+def test_workflows_use_only_served_runner_labels(wf):
+    labels = runner_labels(wf.read_text(encoding="utf-8")) - {"${{"}
+    assert labels <= RUNNERS, labels - RUNNERS
+
+
+def test_runner_label_check_catches_the_round_1_label():
+    assert runner_labels("        - { os: macos-14, uv: x }\n") - RUNNERS == {"macos-14"}
+
+
+# Round 1 finding: test(3.10) failed with "No module named 'tomllib'" because
+# this file imported it at the top. Class check: no test module imports a
+# stdlib module that Python 3.10 (the package's floor) lacks, except through
+# pytest.importorskip.
+NEWER_THAN_310 = {"tomllib"}
+
+
+def top_level_new_imports(source):
+    import ast
+    hits = []
+    for node in ast.parse(source).body:
+        names = []
+        if isinstance(node, ast.Import):
+            names = [a.name.split(".")[0] for a in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            names = [node.module.split(".")[0]]
+        hits += [n for n in names if n in NEWER_THAN_310]
+    return hits
+
+
+@pytest.mark.parametrize("path", sorted((ROOT / "tests").glob("*.py")), ids=lambda p: p.name)
+def test_tests_import_nothing_python_310_lacks(path):
+    assert top_level_new_imports(path.read_text(encoding="utf-8")) == []
+
+
+def test_new_import_check_catches_the_round_1_import():
+    assert top_level_new_imports("import sys\nimport tomllib\n") == ["tomllib"]
