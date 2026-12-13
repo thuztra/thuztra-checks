@@ -5,3 +5,6 @@ __pycache__/
 .pytest_cache/
 build/
 dist/
+
+# uv run at the repo root writes a dev lock; the only reviewed lock is plugins/thuztra-checks/uv.lock
+/uv.lock

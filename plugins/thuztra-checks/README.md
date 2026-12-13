@@ -15,8 +15,9 @@ tells Claude when to use them:
 - `check_parameter_stability` scans a parameter grid for an isolated peak
   (a heuristic, not a published test).
 - `make_splits` makes train/test index ranges with an optional embargo. It
-  runs no check. The checks are
-the open-source `thuztra` package (Apache-2.0):
+  runs no check.
+
+The checks are the open-source `thuztra` package (Apache-2.0):
 https://github.com/thuztra/thuztra-checks
 
 ## Install
