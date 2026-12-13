@@ -17,64 +17,57 @@ tells Claude when to use them:
 - `make_splits` makes train/test index ranges with an optional embargo. It
   runs no check.
 
-The checks are the open-source `thuztra` package (Apache-2.0):
-https://github.com/thuztra/thuztra-checks
+The checks are the open-source `thuztra` Python package (Apache-2.0). Its
+source is in this plugin's repository on GitHub.
 
-## Install
+## What it needs
 
-```
-/plugin install thuztra-checks --marketplace thuztra/thuztra-checks
-```
-
-It needs:
-
-- uv 0.6.12 or newer: https://docs.astral.sh/uv/getting-started/installation/
-- Python 3.12 or newer on the machine (`uv python install 3.12` gives one).
-  The plugin never downloads a Python.
+- Astral's Python project manager, version 0.6.12 or newer. This plugin's
+  repository on GitHub has the setup steps.
+- Python 3.12 or newer on the computer. The plugin never fetches a Python.
 - Linux, Windows or an Apple silicon Mac. Intel Macs are not supported: a
   package the MCP SDK needs (`cryptography`) has no Intel Mac build.
 
-The first start downloads about 60 MB of packages from PyPI into uv's
-cache, so it needs a network connection. On a slow connection this can take
-longer than Claude Code's 30-second limit for starting an MCP server. If
-`/mcp` shows that the server failed on the first start, start Claude Code
-once with a longer limit, for example `MCP_TIMEOUT=120000 claude`. Later
-starts use the cache and take a few seconds.
+On the first start, the launcher fetches about 60 MB of pinned packages from
+the Python Package Index into its cache on your computer, so it needs a
+network connection. On a slow connection this can take longer than Claude
+Code's 30-second limit for starting an MCP server. If the server failed on
+the first start, start Claude Code once with a longer MCP start-up time
+limit. Later starts use the cache and take a few seconds.
 
 ## Example prompts
 
-- "Is my backtest overfit? The daily returns are in results/returns.csv and I
-  tried about 40 parameter sets."
-- "What is the deflated Sharpe ratio of the strategy in backtest.csv,
-  given 12 variants tried?"
-- "Run PBO and White's Reality Check on trials.csv, one column per variant,
-  and explain each result."
+- "Is my backtest overfit? The daily returns are in my returns file in the
+  results folder, and I tried about 40 parameter sets."
+- "What is the deflated Sharpe ratio of the strategy in my backtest returns
+  file, given 12 variants tried?"
+- "Run PBO and White's Reality Check on my trials file, one column per
+  variant, and explain each result."
 
 ## What it runs
 
-Claude Code starts the server with this command (from `.mcp.json`):
+Claude Code starts the MCP server on your computer, with Astral's Python
+project manager, from the plugin's own launcher project:
 
-```
-uv run --directory ${CLAUDE_PLUGIN_ROOT} --project ${CLAUDE_PLUGIN_ROOT} --frozen --isolated --no-dev --no-build --no-config --no-python-downloads ${CLAUDE_PLUGIN_ROOT}/server.py
-```
-
-- `uv.lock` pins every package by version and sha256, and `--frozen` makes
-  uv install exactly those files. `--no-build` means only prebuilt wheels
-  are used. `--no-config` means uv ignores `uv.toml` files and index
-  settings.
-- `server.py` checks that the installed packages are the ones `uv.lock`
-  pins, and that nothing from `PYTHONPATH` can load in their place. If not,
-  it refuses to start and says why. Then it starts the server.
-- The lock is made by `scripts/plugin_lock.py` in the repository, only from
-  files that this repository's own release workflow built and published.
+- A lock file in the plugin pins every package by version and SHA-256 hash.
+  The launcher uses exactly those files, and only prebuilt wheels: it builds
+  nothing from source. It ignores the user's own package-index settings and
+  never fetches a Python.
+- Before the server starts, the plugin's launcher script checks that the
+  packages in place are the ones the lock pins, and that no folder on the
+  Python search path can load other code in their place. If not, it refuses
+  to start and says why. Then it starts the server.
+- The lock is made by a script in the repository, only from files that this
+  repository's own release workflow built and published.
 
 ## Privacy Policy
 
 This section covers the thuztra-checks plugin: its MCP server and its skill.
-The policy for all Thuztra products is at https://thuztra.com/privacy.
+The Thuztra privacy policy, on the Thuztra website, covers all Thuztra
+products.
 
 **Data collection.** The plugin collects no personal data. The MCP server
-runs on your computer. It reads only the `.csv` files that a tool call
+runs on your computer. It reads only the CSV files that a tool call
 names, and only when they are inside the folders Claude Code shares with
 the server (its roots) or, when it shares none, inside the project folder.
 It also accepts numbers that Claude passes in the tool call itself. It reads
@@ -85,27 +78,29 @@ returns the result to Claude Code on your computer over stdio (standard
 input and output), not over a network.
 
 **Storage.** The server writes none of your data to disk: no files, logs or
-copies. When the server stops, the data is gone from it. uv keeps the
-downloaded packages in its own cache on your computer and builds a temporary
+copies. When the server stops, the data is gone from it. The launcher keeps
+the fetched packages in its own cache on your computer and builds a temporary
 environment there for each start; these hold package files, not your data.
 
 **Third-party sharing.** The server makes no network calls and sends no
-telemetry. A test runs the server over stdio with every network call
-blocked (`tests/test_no_network.py`). uv downloads the pinned packages from
-PyPI (files.pythonhosted.org) on the first start, again after each plugin
-update that changes the lock, and after its cache is cleared. Like any uv
-download, the request carries uv's User-Agent, which names the uv and Python
-versions, the operating system and its version, the CPU type and the C
-library. PyPI sees these downloads and the IP address they come from.
-PyPI's privacy policy applies to them. The plugin's environment has no
-OpenTelemetry SDK, so the MCP SDK's `opentelemetry-api` exports nothing.
+telemetry. A test in the repository runs the server over stdio with every
+network call blocked. The launcher fetches the pinned packages from the
+Python Package Index's file host on the first start, again after each plugin
+update that changes the lock, and after its cache is cleared. Like any fetch
+by the launcher, the request carries the launcher's User-Agent, which names
+the launcher and Python versions, the operating system and its version, the
+CPU type and the C library. The Python Package Index sees these fetches and
+the IP address they come from. The Python Package Index's privacy policy
+applies to them. The plugin's environment has no OpenTelemetry SDK, so the
+MCP SDK's `opentelemetry-api` exports nothing.
 What Claude does with a result after the server returns it is covered by
 Anthropic's terms, not by this plugin.
 
 **Retention.** The plugin keeps none of your data, so it retains none.
 
-**Contact.** See https://thuztra.com/privacy.
+**Contact.** The contact details are in the Thuztra privacy policy, on the
+Thuztra website.
 
 ## License
 
-Apache-2.0. See `LICENSE`.
+Apache-2.0.

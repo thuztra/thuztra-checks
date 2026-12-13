@@ -16,19 +16,20 @@ is no overall grade, and you must not invent one.
 Use the MCP server's tools: `check_returns` for the published checks on
 returns, `list_checks` to describe them, `check_parameter_stability` for a
 parameter grid, and `make_splits` for train/test ranges. This plugin
-starts the server with uv from a lock file that pins every package by hash.
-The server reads only `.csv` files inside the project folder.
+starts the server with Astral's Python project manager, from a lock file
+that pins every package by hash. The server reads only CSV files inside the
+project folder.
 
-If the tools are not connected, do not install or run the checks another
-way. Tell the user what the server needs: uv 0.6.12 or newer
-(https://docs.astral.sh/uv/getting-started/installation/), Python 3.12 or
-newer (`uv python install 3.12` gives one), and a network connection on the
-first start, which downloads about 60 MB from PyPI. On Intel Macs the server
-cannot start; it needs an Apple silicon Mac, Linux or Windows.
+If the tools are not connected, do not set up or run the checks another
+way. Tell the user what the server needs: Astral's Python project manager,
+version 0.6.12 or newer; Python 3.12 or newer; and a network connection on
+the first start, which fetches about 60 MB from the Python Package Index.
+On Intel Macs the server cannot start; it needs an Apple silicon Mac, Linux
+or Windows.
 
 ## Inputs
 
-- `returns_csv_path`: a `.csv` file with one column of per-period returns of
+- `returns_csv_path`: a CSV file with one column of per-period returns of
   the chosen strategy (not prices, not annualised). An optional date column
   first and an optional header row are fine. Short series can go inline in
   `returns` instead.
@@ -46,8 +47,7 @@ cannot start; it needs an Apple silicon Mac, Linux or Windows.
 - Give returns, not prices. If the error says the values look like prices,
   turn prices into returns first (r = price / previous price - 1).
 - The trial count is self-reported and not verified. A verified trial count
-  and a hidden-data exam need the Thuztra desktop app:
-  https://thuztra.com/?ref=skill (its own skill, `thuztra-backtest`, is in
-  the thuztra/claude-plugins marketplace).
+  and a hidden-data exam need the Thuztra desktop app (its own skill,
+  `thuztra-backtest`, is in the separate thuztra plugin for Claude Code).
 - The checks test a backtest. No check can promise that a strategy will make
   money.
