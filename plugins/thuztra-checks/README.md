@@ -7,9 +7,17 @@ on its own, with its value, cutoff and source paper. There is no overall
 grade. The trial count is self-reported and not verified. The checks test a
 backtest; no check can promise that a strategy will make money.
 
-The plugin adds an MCP server with two read-only tools, `check_returns` and
-`list_checks`, and a skill that tells Claude when to use them. The checks are
-the open-source `thuztra` package (Apache-2.0):
+The plugin adds an MCP server with four read-only tools and a skill that
+tells Claude when to use them:
+
+- `check_returns` runs the published checks on a returns file.
+- `list_checks` describes the checks and their source papers.
+- `check_parameter_stability` scans a parameter grid for an isolated peak
+  (a heuristic, not a published test).
+- `make_splits` makes train/test index ranges with an optional embargo. It
+  runs no check.
+
+The checks are the open-source `thuztra` package (Apache-2.0):
 https://github.com/thuztra/thuztra-checks
 
 ## Install

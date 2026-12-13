@@ -141,7 +141,7 @@ def case_normal(tmp: Path) -> None:
         srv.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
         srv.send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         tools = sorted(t["name"] for t in srv.wait_for(2)["result"]["tools"])
-        assert tools == ["check_returns", "list_checks"], tools
+        assert tools == ["check_parameter_stability", "check_returns", "list_checks", "make_splits"], tools
         srv.send({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
             "name": "check_returns",
             "arguments": {"returns_csv_path": str(proj / "returns.csv"), "tries": 3}}})

@@ -9,10 +9,10 @@ resolution-markers = [
 ]
 
 [options]
-exclude-newer = "2026-12-05T00:00:00Z"
+exclude-newer = "2026-12-06T00:00:00Z"
 
 [options.exclude-newer-package]
-thuztra = "2026-12-12T10:46:16Z"
+thuztra = "2026-12-13T10:21:40Z"
 
 [[package]]
 name = "annotated-types"
@@ -814,15 +814,15 @@ wheels = [
 
 [[package]]
 name = "thuztra"
-version = "0.3.0"
+version = "0.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
     { name = "scipy" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c8/e0/6108fa583f5eba2eec1b0b25fd3c21d42d32ddfb545eb732b78a33f9e358/thuztra-0.3.0.tar.gz", hash = "sha256:52ab10348fbf054ee449d5acde48d25baafc4e7012b99c8bb42d4d3c5b110e51", size = 107493, upload-time = "2026-12-12T10:41:54.488Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a8/73/848ed832cf8c5a9ff33ec9a63498f4adb1323f76c126a260d1889bf960fb/thuztra-0.4.0.tar.gz", hash = "sha256:3749ee8c156d5e063954ca9ec06e6ffa5e7a0bf14e5b189ec10d3739861baf17", size = 223570, upload-time = "2026-12-13T10:09:56.784Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e4/a6/a3b1f59f96e38eef30c514f5259c40d73be13c0859c7d8d8d7e8dcbdba1a/thuztra-0.3.0-py3-none-any.whl", hash = "sha256:923910c381a9300646182daf2a20f9861eb257d6f4d5562606880efa34bfdc28", size = 54967, upload-time = "2026-12-12T10:41:53.354Z" },
+    { url = "https://files.pythonhosted.org/packages/19/f5/03791a162da13f5e339a8ae19baebb8c38084a05cb1d5346f2839fba74b0/thuztra-0.4.0-py3-none-any.whl", hash = "sha256:d6cfd814e039e067c7377f0cf7e6952916cb8ed6ea9ce380de38b4193072e121", size = 61031, upload-time = "2026-12-13T10:09:55.369Z" },
 ]
 
 [package.optional-dependencies]
@@ -832,14 +832,14 @@ mcp = [
 
 [[package]]
 name = "thuztra-checks-plugin"
-version = "0.3.0"
+version = "0.4.0"
 source = { virtual = "." }
 dependencies = [
     { name = "thuztra", extra = ["mcp"] },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "thuztra", extras = ["mcp"], specifier = "==0.3.0" }]
+requires-dist = [{ name = "thuztra", extras = ["mcp"], specifier = "==0.4.0" }]
 
 [[package]]
 name = "truststore"
