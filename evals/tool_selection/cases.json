@@ -216,5 +216,31 @@
     "trials_matrix_csv_path": "all.csv"
    }
   }
+ },
+ {
+  "id": "walk-forward-splits",
+  "request": "I have 2000 daily bars. Give me walk-forward train/test index ranges: train on 500 bars, test on the next 100, with a 5-bar gap between train and test.",
+  "files": [],
+  "expect": {
+   "tool": "make_splits",
+   "args": {
+    "method": "walk_forward",
+    "n": 2000,
+    "train_size": 500,
+    "test_size": 100,
+    "embargo": 5
+   }
+  }
+ },
+ {
+  "id": "isolated-peak",
+  "request": "I grid-searched a moving-average crossover. Sharpe ratios by (fast, slow): (5, 50) 1.1, (5, 100) 0.9, (10, 50) 1.3, (10, 100) 1.2, (20, 50) 1.25, (20, 100) 0.4. Is my best setting an isolated peak?",
+  "files": [],
+  "expect": {
+   "tool": "check_parameter_stability",
+   "one_of": [
+    "grid"
+   ]
+  }
  }
 ]

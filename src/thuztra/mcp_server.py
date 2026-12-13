@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """MCP server: ``thuztra-checks mcp``, ``python -m thuztra mcp`` or the ``thuztra-mcp`` command.
 
-Two tools, ``check_returns`` and ``list_checks``. Each check is reported on
-its own; the server never combines them. ``isError`` is set only when the
-input could not be used, never because a check failed.
+Four tools: ``check_returns`` (the six published checks), ``list_checks``
+(describes them), ``check_parameter_stability`` (a heuristic scan of a
+parameter grid) and ``make_splits`` (train/test index ranges, no check).
+Each check is reported on its own; the server never combines them.
+``isError`` is set only when the input could not be used, never because a
+check failed.
 
 Threat model: the caller is an agent, and text injected into the agent can
 choose every argument. So:
@@ -15,6 +18,11 @@ choose every argument. So:
 - Every failure before parsing gives the same fixed text, which never holds
   the path, file content or the exception text.
 - Sizes are capped and one call runs at a time.
+- ``make_splits`` and ``check_parameter_stability`` take inline numbers only
+  (no paths). Their sizes are checked before the library allocates anything:
+  ``n`` and the fold count for the splits, the point count, parameter count
+  and dense grid size for the scan. Splits come back as index ranges, never
+  as full index lists, so the reply stays small for any allowed ``n``.
 
 The ``mcp`` SDK is imported only inside ``build_server``, so ``import
 thuztra`` keeps needing numpy and scipy only.
@@ -35,8 +43,11 @@ from ._validate import PRICES_FIX, InputError, refuse_prices
 from .bootstrap import BOOT_SOURCE, WHITE_SOURCE
 from .cli import decode_csv_bytes, parse_csv_lines, returns_from_rows
 from .pbo import PBO_CUTOFF, PBO_SOURCE
-from .report import SELF_REPORTED_NOTE, render_report, report_data, run_checks
+from .report import (SELF_REPORTED_NOTE, _fmt, _num, _status, render_report, report_data,
+                     run_checks)
 from .sharpe import DSR_SOURCE, MINTRL_SOURCE, PSR_SOURCE
+from .splits import SPLITS_SOURCE, purged_kfold_splits, walk_forward_splits
+from .stability import parameter_stability
 
 MCP_LINK = "https://thuztra.com/?ref=mcp"
 
@@ -51,6 +62,12 @@ MAX_ABS_RETURN = 100
 MAX_TRIES = 10**9
 MAX_PATH_CHARS = 4096
 MAX_ROOTS = 64
+MAX_SPLIT_N = MAX_ROWS     # the same as the row cap for a returns file
+MAX_FOLDS = 100
+MAX_GRID_POINTS = 10_000
+MAX_GRID_PARAMS = 4        # 3**4 - 1 = 80 neighbours at most
+MAX_GRID_CELLS = 1_000_000  # the dense grid: product of distinct values per parameter
+MAX_ABS_NUMBER = 1e300
 LOCK_WAIT_SECONDS = 60.0
 ROOTS_TIMEOUT_SECONDS = 10.0
 
@@ -72,10 +89,50 @@ PRICES_ERROR = ("the returns values look like prices or gross returns (1 + r), n
                 "returns: every value is above 0 and the median is above 0.5. Fix: "
                 + PRICES_FIX)
 
+METHOD_ERROR = 'method must be "walk_forward" or "purged_kfold".'
+SPLIT_N_ERROR = ("n must be a JSON integer from 2 to 100000: the number of time-ordered "
+                 "observations.")
+SPLIT_SIZE_ERROR = ("train_size, test_size and step must be JSON integers from 1 to 100000, "
+                    "and embargo a JSON integer from 0 to 100000.")
+EXPANDING_ERROR = "expanding must be true or false."
+WF_NEEDS_ERROR = ("method walk_forward needs train_size and test_size. Fix: give both, for "
+                  "example train_size 500 and test_size 100.")
+WF_ONLY_ERROR = ("train_size, test_size, step and expanding are for method walk_forward only. "
+                 "Fix: for purged_kfold give only n, n_splits and embargo.")
+KF_ONLY_ERROR = ("n_splits is for method purged_kfold only. Fix: for walk_forward give n, "
+                 "train_size, test_size and optionally step, expanding and embargo.")
+WF_TOO_LONG_ERROR = ("train_size + embargo + test_size is larger than n, so no fold fits. Fix: "
+                     "lower train_size, test_size or embargo until their sum is at most n.")
+N_SPLITS_ERROR = ("n_splits must be a JSON integer from 2 to 100, and at most n. Fix: lower "
+                  "n_splits.")
+FOLDS_ERROR = ("These settings give {folds} walk-forward folds; the limit is 100. Fix: raise "
+               "step or test_size, or lower n, so that at most 100 folds remain.")
+GRID_ERROR = ("grid must be a list of 1 to 10000 points, each an object with exactly two "
+              "keys: params (a list of 1 to 4 numbers, the same length for every point) and "
+              "metric (a number, higher is better). Example: "
+              '[{"params": [10, 50], "metric": 1.2}, {"params": [10, 100], "metric": 1.1}].')
+GRID_NUMBER_ERROR = ("Every params value and metric must be a finite JSON number between "
+                     "-1e300 and 1e300 (not a string, boolean or null).")
+GRID_DUPLICATE_ERROR = ("Two grid points have the same params. Fix: give each parameter set "
+                        "once, with its one metric.")
+GRID_CELLS_ERROR = ("The grid spans more than 1000000 cells (the product of the number of "
+                    "distinct values of each parameter). Fix: scan a smaller part of the "
+                    "grid, or round the parameter values so that fewer distinct values remain.")
+TOLERANCE_ERROR = ("tolerance must be a JSON number strictly between 0 and 1 (0.10 means "
+                   "within 10% of the best metric).")
+STABILITY_NOTE = ("A heuristic, not a published test, reported on its own. Do not combine it "
+                  "with other checks into one overall result.")
+SPLITS_NOTE = ("Index ranges only: no check is run and nothing passes or fails. Indexes are "
+               "0-based; start and end are both included. No training index lies within "
+               "embargo observations of a test index, on either side of each test block "
+               "(stricter than the book, which embargoes only after it).")
+
 INSTRUCTIONS = (
     "Published overfitting checks for a strategy's per-period returns, run locally. To run "
     "them, call check_returns directly; list_checks only describes the checks and runs "
-    "nothing. Report each check on its own; do not combine them into one result. The trial "
+    "nothing. check_parameter_stability runs a heuristic scan on a parameter grid, and "
+    "make_splits gives train/test index ranges and runs no check. Report each check on its "
+    "own; do not combine them into one result. The trial "
     "count (tries) is self-reported and unverified: pass the number of variants really "
     "tried, and ask the user when you do not know it.")
 
@@ -92,15 +149,51 @@ CHECK_RETURNS_DESCRIPTION = (
     "self-reported and not verified; a smaller count makes the Deflated Sharpe Ratio look "
     "better than it is, so ask the user rather than guess.\n"
     "Returns: per check its name, status (pass, fail or not run), value, cutoff, reason "
-    "and source, as text and structured content. No overall result. isError is set only "
-    "when the input could not be used, with the fix; a failing check is not an error. "
-    "To describe the checks without running them, use list_checks.")
+    "and source. No overall result. isError is set only when the input could not be used, "
+    "with the fix; a failing check is not an error.\n"
+    "list_checks only describes these checks; check_parameter_stability scans a parameter "
+    "grid; make_splits gives train/test ranges.")
 
 LIST_CHECKS_DESCRIPTION = (
     "Describes the six checks that check_returns runs, without running them: for each, what "
     "it computes, what input it needs, its cutoff and direction, and its published source. "
     "Takes no arguments. Use it to answer questions about the checks, their cutoffs or "
-    "their papers; to run the checks on data, call check_returns.")
+    "their papers; to run the checks on data, call check_returns. The parameter-stability "
+    "scan and the train/test splits are not listed here: their own tools, "
+    "check_parameter_stability and make_splits, describe them.")
+
+MAKE_SPLITS_DESCRIPTION = (
+    "Computes train/test index ranges for time-ordered data, with an optional embargo gap, "
+    "so a strategy is fitted on one period and tested on a later or separate one. Runs no "
+    "check: nothing passes or fails.\n"
+    "Input: method and n (the number of observations, at most 100000); every number is an "
+    "integer, and no files. method \"walk_forward\": train_size and test_size (required), optional step "
+    "(default test_size) and expanding (true keeps the training start at 0). method "
+    "\"purged_kfold\": optional n_splits (default 5); the test folds are contiguous blocks. "
+    "Optional embargo (default 0): no training index lies within embargo observations of a "
+    "test index, on either side. At most 100 folds; more is refused with the fix.\n"
+    "Returns: the fold count and, per fold, the train and test sets as 0-based index ranges "
+    "(start and end both included, with a count), never full index lists, and the source "
+    "(López de Prado 2018). isError is set only when the input could not be used, with "
+    "the fix.\n"
+    "To run the overfitting checks on returns, use check_returns; to scan a parameter grid, "
+    "use check_parameter_stability; list_checks describes the published checks.")
+
+CHECK_PARAMETER_STABILITY_DESCRIPTION = (
+    "Runs the parameter-stability scan on a grid search: of the best grid point's "
+    "neighbours (at most one grid step away on every parameter), the share whose metric is "
+    "within tolerance of the best. An isolated peak often means the backtest fits noise. "
+    "A heuristic, not a published test.\n"
+    "Input: grid, a list of points, each {params: one number per parameter, metric: a "
+    "number, higher is better, such as a Sharpe ratio}; 1 to 10000 points, 1 to 4 "
+    "parameters, no files. Give every point tried, not only the good ones. Optional "
+    "tolerance (default 0.10 = within 10% of the best).\n"
+    "Returns: one check with status (pass, fail or not run), value (the share), cutoff "
+    "(0.5), reason and source, plus the best metric and the neighbour count. No overall "
+    "result. Not run when the best point has no neighbours or its metric is 0 or below. "
+    "isError is set only when the input could not be used, with the fix.\n"
+    "For the published checks on returns, use check_returns; for train/test splits, use "
+    "make_splits; list_checks describes the published checks.")
 
 _NUM = {"type": "number", "minimum": -MAX_ABS_RETURN, "maximum": MAX_ABS_RETURN}
 CHECK_RETURNS_SCHEMA = {
@@ -142,6 +235,88 @@ CHECK_RETURNS_SCHEMA = {
 }
 
 LIST_CHECKS_SCHEMA = {"type": "object", "properties": {}, "additionalProperties": False}
+
+
+def _int_prop(minimum: int, maximum: int, description: str, example: int) -> dict:
+    return {"type": "integer", "minimum": minimum, "maximum": maximum,
+            "description": description, "examples": [example]}
+
+
+MAKE_SPLITS_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "method": {
+            "type": "string", "enum": ["walk_forward", "purged_kfold"],
+            "description": "walk_forward: each test window follows its training window. "
+                           "purged_kfold: n is cut into n_splits contiguous test folds, and "
+                           "the rest (less the embargo) is training data.",
+            "examples": ["walk_forward"]},
+        "n": _int_prop(2, MAX_SPLIT_N, "Number of time-ordered observations (rows) to split, "
+                       f"2 to {MAX_SPLIT_N}.", 1000),
+        "train_size": _int_prop(1, MAX_SPLIT_N, "walk_forward only, required: observations "
+                                "in each training window (the first one when expanding).",
+                                500),
+        "test_size": _int_prop(1, MAX_SPLIT_N, "walk_forward only, required: observations in "
+                               "each test window.", 100),
+        "step": _int_prop(1, MAX_SPLIT_N, "walk_forward only, optional: how far each test "
+                          "window moves on. Default test_size (test windows do not overlap).",
+                          100),
+        "expanding": {
+            "type": "boolean",
+            "description": "walk_forward only, optional: true keeps every training window "
+                           "starting at 0; false (default) rolls a fixed train_size window.",
+            "examples": [False]},
+        "n_splits": _int_prop(2, MAX_FOLDS, "purged_kfold only, optional: number of test "
+                              f"folds, 2 to {MAX_FOLDS} and at most n. Default 5.", 5),
+        "embargo": _int_prop(0, MAX_SPLIT_N, "Optional, both methods: observations dropped "
+                             "from training on each side of every test block. Default 0.", 5),
+    },
+    "required": ["method", "n"],
+    "additionalProperties": False,
+    "examples": [
+        {"method": "walk_forward", "n": 1000, "train_size": 500, "test_size": 100,
+         "embargo": 5},
+        {"method": "purged_kfold", "n": 1000, "n_splits": 5, "embargo": 10},
+    ],
+}
+
+_GRID_NUM = {"type": "number", "minimum": -MAX_ABS_NUMBER, "maximum": MAX_ABS_NUMBER}
+CHECK_PARAMETER_STABILITY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "grid": {
+            "type": "array", "minItems": 1, "maxItems": MAX_GRID_POINTS,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "params": {"type": "array", "items": _GRID_NUM, "minItems": 1,
+                               "maxItems": MAX_GRID_PARAMS},
+                    "metric": _GRID_NUM,
+                },
+                "required": ["params", "metric"],
+                "additionalProperties": False,
+            },
+            "description": "Every grid point tried: params holds one number per parameter "
+                           "(the same order and length for every point) and metric its "
+                           "result, higher is better (such as a Sharpe ratio). Leave out "
+                           "points that were not run.",
+            "examples": [[{"params": [10, 50], "metric": 1.21}, {"params": [10, 100], "metric": 1.15},
+                          {"params": [20, 50], "metric": 1.18}, {"params": [20, 100], "metric": 0.42}]]},
+        "tolerance": {
+            "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1,
+            "description": "Optional: how far below the best metric a neighbour may be and "
+                           "still count, as a fraction. Default 0.10 (within 10%).",
+            "examples": [0.1]},
+    },
+    "required": ["grid"],
+    "additionalProperties": False,
+    "examples": [
+        {"grid": [{"params": [10, 50], "metric": 1.21}, {"params": [10, 100], "metric": 1.15},
+                  {"params": [20, 50], "metric": 1.18}, {"params": [20, 100], "metric": 0.42}]},
+        {"grid": [{"params": [5], "metric": 0.8}, {"params": [10], "metric": 1.0},
+                  {"params": [15], "metric": 0.95}], "tolerance": 0.2},
+    ],
+}
 
 CHECKS_INFO = [
     {"name": "Probabilistic Sharpe Ratio",
@@ -474,6 +649,183 @@ def _list_checks_text() -> str:
     return "\n".join(lines) + "\n"
 
 
+# --------------------------------------------------------------- splits ---
+
+def _strict_int(v: Any, lo: int, hi: int, message: str) -> int:
+    if type(v) is not int or not lo <= v <= hi:
+        raise Unusable(message)
+    return v
+
+
+def _ranges(idx: np.ndarray) -> list[dict]:
+    """Sorted indexes as runs of consecutive values: start and end both included."""
+    if idx.size == 0:
+        return []
+    breaks = np.flatnonzero(np.diff(idx) != 1)
+    starts = idx[np.r_[0, breaks + 1]]
+    ends = idx[np.r_[breaks, idx.size - 1]]
+    return [{"start": int(s), "end": int(e), "count": int(e - s + 1)}
+            for s, e in zip(starts, ends)]
+
+
+def _ranges_text(ranges: list[dict]) -> str:
+    if not ranges:
+        return "none (0)"
+    return ", ".join(f"{r['start']}-{r['end']}" for r in ranges) + \
+        f" ({sum(r['count'] for r in ranges)})"
+
+
+def _make_splits(method: Any, n: Any, train_size: Any, test_size: Any, step: Any,
+                 expanding: Any, n_splits: Any, embargo: Any) -> tuple[str, dict | None]:
+    """Run one make_splits call. Returns (text, structured) or (error text, None)."""
+    try:
+        if type(method) is not str or method not in ("walk_forward", "purged_kfold"):
+            raise Unusable(METHOD_ERROR)
+        n = _strict_int(n, 2, MAX_SPLIT_N, SPLIT_N_ERROR)
+        emb = 0 if embargo is None else _strict_int(embargo, 0, MAX_SPLIT_N, SPLIT_SIZE_ERROR)
+        if method == "walk_forward":
+            if n_splits is not None:
+                raise Unusable(KF_ONLY_ERROR)
+            if train_size is None or test_size is None:
+                raise Unusable(WF_NEEDS_ERROR)
+            tr = _strict_int(train_size, 1, MAX_SPLIT_N, SPLIT_SIZE_ERROR)
+            te = _strict_int(test_size, 1, MAX_SPLIT_N, SPLIT_SIZE_ERROR)
+            st = te if step is None else _strict_int(step, 1, MAX_SPLIT_N, SPLIT_SIZE_ERROR)
+            if expanding is not None and type(expanding) is not bool:
+                raise Unusable(EXPANDING_ERROR)
+            grow = bool(expanding)
+            if tr + emb + te > n:
+                raise Unusable(WF_TOO_LONG_ERROR)
+            count = (n - tr - emb - te) // st + 1  # the library's loop, in closed form
+            if count > MAX_FOLDS:
+                raise Unusable(FOLDS_ERROR.format(folds=count))
+            settings = {"train_size": tr, "test_size": te, "step": st, "expanding": grow,
+                        "n_splits": None}
+            gen = walk_forward_splits(n, tr, te, embargo=emb, expanding=grow, step=st)
+        else:
+            if any(v is not None for v in (train_size, test_size, step, expanding)):
+                raise Unusable(WF_ONLY_ERROR)
+            k = 5 if n_splits is None else _strict_int(n_splits, 2, MAX_FOLDS, N_SPLITS_ERROR)
+            if k > n:
+                raise Unusable(N_SPLITS_ERROR)
+            settings = {"train_size": None, "test_size": None, "step": None,
+                        "expanding": None, "n_splits": k}
+            gen = purged_kfold_splits(n, k, embargo=emb)
+        if not _LOCK.acquire(timeout=LOCK_WAIT_SECONDS):
+            return BUSY_ERROR, None
+        try:
+            folds = []
+            for i, (train, test) in enumerate(gen):
+                if i >= MAX_FOLDS:  # unreachable after the checks above; never emit more
+                    return INTERNAL_ERROR, None
+                folds.append({"fold": i + 1, "train": _ranges(train), "test": _ranges(test),
+                              "train_count": int(train.size), "test_count": int(test.size)})
+        finally:
+            _LOCK.release()
+    except Unusable as exc:
+        return exc.message, None
+    except InputError as exc:
+        return _unusable(exc).message, None
+    except Exception:  # noqa: BLE001  (never echo exception text)
+        return INTERNAL_ERROR, None
+    data = {"thuztra_version": __version__, "note": SPLITS_NOTE, "method": method, "n": n,
+            "embargo": emb, **settings, "fold_count": len(folds), "max_folds": MAX_FOLDS,
+            "folds": folds, "source": SPLITS_SOURCE, "link": MCP_LINK}
+    if method == "walk_forward":
+        how = (f"train_size {settings['train_size']}, test_size {settings['test_size']}, "
+               f"step {settings['step']}, "
+               f"{'expanding' if settings['expanding'] else 'rolling'} training window")
+    else:
+        how = f"n_splits {settings['n_splits']}"
+    lines = [f"thuztra {__version__} - {method} splits", SPLITS_NOTE, "",
+             f"n {n}, {how}, embargo {emb}",
+             f"Folds: {len(folds)} (limit {MAX_FOLDS})", ""]
+    for f in folds:
+        lines.append(f"fold {f['fold']}: train {_ranges_text(f['train'])}; "
+                     f"test {_ranges_text(f['test'])}")
+    lines += ["", f"source: {SPLITS_SOURCE}", MCP_LINK]
+    return "\n".join(lines) + "\n", data
+
+
+# ------------------------------------------------------------ stability ---
+
+def _grid_number(x: Any) -> float:
+    if type(x) not in (int, float) or not -MAX_ABS_NUMBER <= x <= MAX_ABS_NUMBER:
+        raise Unusable(GRID_NUMBER_ERROR)  # NaN fails the comparison too
+    return float(x)
+
+
+def _grid_points(grid: Any) -> tuple[dict, int]:
+    """The grid as {params tuple: metric}, after every size check, and its parameter count."""
+    if not isinstance(grid, list) or not 1 <= len(grid) <= MAX_GRID_POINTS:
+        raise Unusable(GRID_ERROR)
+    dims = None
+    points: dict = {}
+    for p in grid:
+        if type(p) is not dict or set(p) != {"params", "metric"}:
+            raise Unusable(GRID_ERROR)
+        params = p["params"]
+        if type(params) is not list or not 1 <= len(params) <= MAX_GRID_PARAMS:
+            raise Unusable(GRID_ERROR)
+        if dims is None:
+            dims = len(params)
+        elif len(params) != dims:
+            raise Unusable(GRID_ERROR)
+        key = tuple(_grid_number(x) for x in params)
+        metric = _grid_number(p["metric"])
+        if key in points:
+            raise Unusable(GRID_DUPLICATE_ERROR)
+        points[key] = metric
+    cells = 1
+    for j in range(dims):
+        cells *= len({k[j] for k in points})
+    if cells > MAX_GRID_CELLS:  # the library allocates the dense grid
+        raise Unusable(GRID_CELLS_ERROR)
+    return points, dims
+
+
+def _check_parameter_stability(grid: Any, tolerance: Any) -> tuple[str, dict | None]:
+    """Run one scan. Returns (text, structured) or (error text, None)."""
+    try:
+        if tolerance is None:
+            tol = 0.10
+        elif type(tolerance) not in (int, float) or not 0.0 < tolerance < 1.0:
+            raise Unusable(TOLERANCE_ERROR)
+        else:
+            tol = float(tolerance)
+        points, dims = _grid_points(grid)
+        if not _LOCK.acquire(timeout=LOCK_WAIT_SECONDS):
+            return BUSY_ERROR, None
+        try:
+            r = parameter_stability(points, tolerance=tol)
+        finally:
+            _LOCK.release()
+    except Unusable as exc:
+        return exc.message, None
+    except InputError as exc:
+        return _unusable(exc).message, None
+    except Exception:  # noqa: BLE001  (never echo exception text)
+        return INTERNAL_ERROR, None
+    best = max(points.values())
+    neighbours = int(r.details.get("n_neighbours", 0))
+    check = {"name": r.name, "status": _status(r), "value": _num(r.value),
+             "cutoff": _num(r.cutoff), "direction": r.direction, "reason": r.reason,
+             "source": r.source, "lesson_slug": r.lesson_slug}
+    data = {"thuztra_version": __version__, "note": STABILITY_NOTE,
+            "grid_points": len(points), "parameters": dims, "tolerance": tol,
+            "best_metric": best, "neighbours": neighbours, "checks": [check],
+            "link": MCP_LINK}
+    lines = [f"thuztra {__version__} - parameter-stability scan", STABILITY_NOTE, "",
+             f"Grid points: {len(points)}   Parameters: {dims}   Tolerance: {tol:g}",
+             f"Best metric: {_fmt(best)}   Neighbours of the best point: {neighbours}", "",
+             f"[{check['status']}] {r.name}",
+             f"    value {_fmt(r.value)}   cutoff {r.direction} {_fmt(r.cutoff)}"]
+    if r.reason is not None:
+        lines.append(f"    reason: {r.reason}")
+    lines += [f"    source: {r.source}", f"    lesson: {r.lesson_slug}", "", MCP_LINK]
+    return "\n".join(lines) + "\n", data
+
+
 # --------------------------------------------------------------- server ---
 
 def build_server(launch_dir: str | None = None):
@@ -523,6 +875,46 @@ def build_server(launch_dir: str | None = None):
         trial_count_note: str
         link: str
 
+    class IndexRange(_Strict):
+        start: int
+        end: int
+        count: int
+
+    class Fold(_Strict):
+        fold: int
+        train: list[IndexRange]
+        test: list[IndexRange]
+        train_count: int
+        test_count: int
+
+    class Splits(_Strict):
+        thuztra_version: str
+        note: str
+        method: Literal["walk_forward", "purged_kfold"]
+        n: int
+        embargo: int
+        train_size: int | None
+        test_size: int | None
+        step: int | None
+        expanding: bool | None
+        n_splits: int | None
+        fold_count: int
+        max_folds: int
+        folds: list[Fold]
+        source: str
+        link: str
+
+    class StabilityReport(_Strict):
+        thuztra_version: str
+        note: str
+        grid_points: int
+        parameters: int
+        tolerance: float
+        best_metric: float
+        neighbours: int
+        checks: list[CheckOut]
+        link: str
+
     launch_root = _fallback_root(launch_dir)
 
     def _result(text: str, data: dict | None) -> CallToolResult:
@@ -550,16 +942,37 @@ def build_server(launch_dir: str | None = None):
                 "link": MCP_LINK}
         return _result(_list_checks_text(), data)
 
+    async def check_parameter_stability(
+            grid: Any = None, tolerance: Any = None) -> Annotated[CallToolResult, StabilityReport]:
+        text, data = await anyio.to_thread.run_sync(partial(
+            _check_parameter_stability, grid, tolerance))
+        return _result(text, data)
+
+    async def make_splits(method: Any = None, n: Any = None, train_size: Any = None,
+                          test_size: Any = None, step: Any = None, expanding: Any = None,
+                          n_splits: Any = None,
+                          embargo: Any = None) -> Annotated[CallToolResult, Splits]:
+        text, data = await anyio.to_thread.run_sync(partial(
+            _make_splits, method, n, train_size, test_size, step, expanding, n_splits, embargo))
+        return _result(text, data)
+
     read_only = ToolAnnotations(read_only_hint=True, destructive_hint=False,
                                 idempotent_hint=True, open_world_hint=False)
-    tools = [
-        Tool.from_function(check_returns, name="check_returns", title="Run the checks",
-                           description=CHECK_RETURNS_DESCRIPTION, annotations=read_only),
-        Tool.from_function(list_checks, name="list_checks", title="List the checks",
-                           description=LIST_CHECKS_DESCRIPTION, annotations=read_only),
+    specs = [
+        (check_returns, "check_returns", "Run the checks", CHECK_RETURNS_DESCRIPTION,
+         CHECK_RETURNS_SCHEMA),
+        (list_checks, "list_checks", "List the checks", LIST_CHECKS_DESCRIPTION,
+         LIST_CHECKS_SCHEMA),
+        (check_parameter_stability, "check_parameter_stability",
+         "Scan a parameter grid", CHECK_PARAMETER_STABILITY_DESCRIPTION,
+         CHECK_PARAMETER_STABILITY_SCHEMA),
+        (make_splits, "make_splits", "Make train/test splits", MAKE_SPLITS_DESCRIPTION,
+         MAKE_SPLITS_SCHEMA),
     ]
-    tools[0] = tools[0].model_copy(update={"parameters": CHECK_RETURNS_SCHEMA})
-    tools[1] = tools[1].model_copy(update={"parameters": LIST_CHECKS_SCHEMA})
+    # The published input schema is set by hand (see the note above check_returns).
+    tools = [Tool.from_function(fn, name=name, title=title, description=desc,
+                                annotations=read_only).model_copy(update={"parameters": schema})
+             for fn, name, title, desc, schema in specs]
     return MCPServer("thuztra-checks", title="thuztra checks", version=__version__,
                      instructions=INSTRUCTIONS, website_url=MCP_LINK, tools=tools,
                      log_level="WARNING")

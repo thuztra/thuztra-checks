@@ -10,10 +10,11 @@ files the request names, connects this repo's MCP server (and no other) to
 the agent called and with what arguments. Nothing here reads credentials:
 `claude` uses its own sign-in.
 
-The decisive call of a run is its first check_returns call, else its first
-list_checks call, else none. `grade` compares it with the case's `expect`:
+The decisive call of a run is its first call to the first tool of TOOLS that
+it called (check_returns, then check_parameter_stability, then make_splits,
+then list_checks), else none. `grade` compares it with the case's `expect`:
 
-- tool: "check_returns", "list_checks" or null (no thuztra tool is right).
+- tool: one of TOOLS, or null (no thuztra tool is right).
 - args: exact values. Path arguments are given as file names; the call must
   use an absolute path that ends in that name.
 - one_of: argument names that must be present (value not compared).
@@ -38,6 +39,8 @@ REPO = HERE.parent.parent
 SERVER = "thuztra"
 PREFIX = f"mcp__{SERVER}__"
 PATH_ARGS = ("returns_csv_path", "trials_matrix_csv_path")
+# Every served tool, in the order that picks the decisive call.
+TOOLS = ("check_returns", "check_parameter_stability", "make_splits", "list_checks")
 
 
 def grade(case: dict, call: tuple[str, dict] | None) -> bool:
@@ -78,7 +81,7 @@ def _write_files(proj: Path, files: list[dict]) -> None:
 
 
 def _decisive(calls: list[tuple[str, dict]]) -> tuple[str, dict] | None:
-    for want in ("check_returns", "list_checks"):
+    for want in TOOLS:
         for c in calls:
             if c[0] == want:
                 return c
@@ -94,8 +97,8 @@ def run_case(case: dict, claude: str, model: str | None, timeout: int) -> dict:
         cfg.write_text(json.dumps({"mcpServers": {SERVER: {
             "command": sys.executable, "args": ["-m", "thuztra", "mcp"]}}}))
         argv = [claude, "-p", case["request"], "--mcp-config", str(cfg), "--strict-mcp-config",
-                "--tools", "", "--allowedTools", f"{PREFIX}check_returns",
-                f"{PREFIX}list_checks", "--max-turns", "3", "--no-session-persistence",
+                "--tools", "", "--allowedTools", *(PREFIX + t for t in TOOLS),
+                "--max-turns", "3", "--no-session-persistence",
                 "--output-format", "stream-json", "--verbose"]
         if model:
             argv += ["--model", model]

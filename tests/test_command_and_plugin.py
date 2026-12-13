@@ -156,7 +156,7 @@ def test_plugin_manifest_references_resolve():
         assert "Use when" in fields["description"]
         # The tools the skill names exist in the server.
         src = (ROOT / "src" / "thuztra" / "mcp_server.py").read_text(encoding="utf-8")
-        for tool in re.findall(r"`(check_returns|list_checks|\w+_checks?)`", text):
+        for tool in re.findall(r"`(check_\w+|list_checks|make_\w+|\w+_checks?)`", text):
             assert f'"{tool}"' in src or f"def {tool}" in src, tool
 
 

@@ -78,7 +78,7 @@ def test_mcp_stdio_roundtrip_strict_json(tmp_path):
         _handshake(srv)
         srv.send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         tools = srv.wait_for(2)["result"]["tools"]
-        assert sorted(t["name"] for t in tools) == ["check_returns", "list_checks"]
+        assert sorted(t["name"] for t in tools) == ["check_parameter_stability", "check_returns", "list_checks", "make_splits"]
         srv.send({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
                   "params": {"name": "check_returns",
                              "arguments": {"returns": _returns(), "tries": 3}}})
