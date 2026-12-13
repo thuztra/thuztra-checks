@@ -1,0 +1,16 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "thuztra-checks": {
+      "type": "stdio",
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory", "${PLUGIN_ROOT}/plugins/thuztra-checks",
+        "--project", "${PLUGIN_ROOT}/plugins/thuztra-checks",
+        "--frozen", "--isolated", "--no-dev", "--no-build", "--no-config", "--no-python-downloads",
+        "${PLUGIN_ROOT}/plugins/thuztra-checks/server.py"
+      ]
+    }
+  }
+}
