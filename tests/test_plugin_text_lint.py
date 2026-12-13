@@ -48,6 +48,9 @@ FLAGGED = [
     ("```\nuv run server.py\n```", "code-block"),
     ("!`date`", "skill-exec"),
     ("start a subagent", "agent-start"),
+    ("See `LICENSE`", "exempt-file"),
+    ("the README has the steps", "exempt-file"),
+    ("the homepage field", "exempt-file"),
 ]
 
 CLEAN = [

@@ -13,7 +13,8 @@ agent-file (CLAUDE.md, .mcp.json, settings files), hook-name (SessionStart),
 cli-flag (--allowedTools, -p), slash-command (/plugin), template
 ({{...}}, user_config), char-code (&#39;, &amp;), link (any link form other
 than plain [text](target), and raw HTML), code-block (``` fences), skill-exec
-(!`...`), agent-start (claude -p, subagents).
+(!`...`), agent-start (claude -p, subagents), exempt-file (naming the
+README, LICENSE, CHANGELOG or a link field, which ends their exemption).
 
 What it reads in a plugin folder: every text file, except the files the
 directory treats as config or code: .mcp.json, LICENSE, lock files, and
@@ -62,6 +63,10 @@ RULES: list[tuple[str, re.Pattern[str]]] = [(name, re.compile(rx, flags)) for na
              r"|\bjavascript:", re.M | re.I),
     ("code-block", r"^\s*(?:```|~~~)", re.M),
     ("skill-exec", r"!`", 0),
+    # The directory lets links stay in the README, changelog, license and
+    # link fields "unless other text names one of those files or fields".
+    ("exempt-file", r"\b(?:README|LICENSE|CHANGELOG|COPYING)\b|\b(?:homepage|privacyPolicyUrl|"
+                    r"termsOfServiceUrl|supportUrl|documentationUrl)\b", 0),
     ("agent-start", r"\bclaude\s+(?:-p|--print|code\s+-p)\b|\b(?:codex|gemini)\s+(?:exec|run|-p)\b"
                     r"|\bsub-?agents?\b|\bTask tool\b", re.I),
 ]]
