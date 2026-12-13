@@ -34,7 +34,7 @@ thuztra-checks = "thuztra.cli:main"
 pandas = ["pandas>=1.4"]
 # The MCP server (thuztra-checks mcp, or python -m thuztra mcp). Kept out of the base install.
 mcp = ["mcp>=2.2,<3"]
-test = ["pytest>=7"]
+test = ["pytest>=7", "jsonschema>=4.18"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/thuztra"]

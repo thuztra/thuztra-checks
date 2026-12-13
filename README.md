@@ -177,6 +177,11 @@ Any agent that reads skills can add the skill with
 app (`thuztra-backtest`) is in the
 [thuztra/claude-plugins](https://github.com/thuztra/claude-plugins) marketplace.
 
+Agent clients that follow the [Agent Plugins](https://github.com/agentplugins/agent-plugins-spec)
+spec install this repo from the root `plugin.json`: the MCP server comes from
+`mcp.json` (the same hash-pinned `uv run` command as the Claude Code plugin)
+and the skill from `skills/`.
+
 Claude Code:
 
 ```bash
