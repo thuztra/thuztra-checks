@@ -11,7 +11,7 @@ The command is `thuztra-checks`, never `thuztra` (on Linux that is the Thuztra d
 - `thuztra-checks check returns.csv --tries 30 [--trials-matrix trials.csv] [--json]`: returns.csv holds one column of per-period returns (not prices), with an optional date column and header row.
 - `--json` output schema (`schema_version` 1): [schemas/check-output.v1.json](https://github.com/thuztra/thuztra-checks/blob/main/schemas/check-output.v1.json)
 - Exit codes: 0 the checks ran (whatever each check shows), 2 bad input or arguments (stderr has a `fix:` line), 3 internal error.
-- MCP server: `uvx thuztra-mcp` (needs uv), `npx -y thuztra-mcp@0.3.0` (needs Node and uv), or `pipx install thuztra-mcp` then `thuztra-mcp`. Tools: `check_returns`, `list_checks`.
+- MCP server: `uvx thuztra-mcp` (needs uv), `npx -y thuztra-mcp@0.3.0` (needs Node and uv), or `pipx install thuztra-mcp` then `thuztra-mcp`. Tools: `check_returns` (the six checks), `list_checks` (describes them), `check_parameter_stability` (heuristic scan of a parameter grid), `make_splits` (walk-forward or purged k-fold train/test index ranges).
 
 ## Docs
 

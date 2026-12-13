@@ -13,10 +13,13 @@ uvx thuztra-mcp                                     # needs uv
 pipx install thuztra-mcp                            # without uv; then run: thuztra-mcp
 ```
 
-Two tools: `check_returns` runs six published checks on per-period returns
+Four tools: `check_returns` runs six published checks on per-period returns
 and reports each one on its own (value, cutoff, pass / fail / not run,
-source). `list_checks` lists what each check computes. There is no overall
-result, and the trial count you pass is self-reported and not verified.
+source). `list_checks` lists what each check computes.
+`check_parameter_stability` runs a heuristic scan on a parameter grid, and
+`make_splits` gives walk-forward or purged k-fold train/test index ranges.
+There is no overall result, and the trial count you pass is self-reported
+and not verified.
 
 Files are read only from the project folder (the client's MCP roots, or the
 folder the server started in). Setup for Claude Code, Codex and Gemini CLI,

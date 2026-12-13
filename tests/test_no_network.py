@@ -110,13 +110,21 @@ def test_stdio_server_makes_no_network_calls(tmp_path):
     try:
         _handshake(srv)
         srv.send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-        assert len(srv.wait_for(2)["result"]["tools"]) == 2
+        assert len(srv.wait_for(2)["result"]["tools"]) == 4
         srv.send({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
                   "params": {"name": "check_returns", "arguments": {"returns": _returns(), "tries": 3}}})
         assert srv.wait_for(3)["result"].get("isError") in (None, False)
         srv.send({"jsonrpc": "2.0", "id": 4, "method": "tools/call",
                   "params": {"name": "list_checks", "arguments": {}}})
         assert srv.wait_for(4)["result"].get("isError") in (None, False)
+        srv.send({"jsonrpc": "2.0", "id": 5, "method": "tools/call",
+                  "params": {"name": "make_splits", "arguments": {
+                      "method": "purged_kfold", "n": 1000, "embargo": 5}}})
+        assert srv.wait_for(5)["result"].get("isError") in (None, False)
+        srv.send({"jsonrpc": "2.0", "id": 6, "method": "tools/call",
+                  "params": {"name": "check_parameter_stability", "arguments": {"grid": [
+                      {"params": [a], "metric": 1.0 - 0.01 * abs(a - 5)} for a in range(10)]}}})
+        assert srv.wait_for(6)["result"].get("isError") in (None, False)
     finally:
         srv.close()
     assert b"NETWORK-CALL" not in srv.stderr, srv.stderr[-2000:]

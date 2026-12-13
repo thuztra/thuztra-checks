@@ -22,6 +22,9 @@ import numpy as np
 
 from ._validate import InputError, positive_int
 
+SPLITS_SOURCE = ("López de Prado, M. (2018). Advances in Financial Machine Learning. Wiley. "
+                 "Chapter 7 (purged k-fold, embargo) and chapter 12 (walk-forward).")
+
 
 def walk_forward_splits(n: int, train_size: int, test_size: int, embargo: int = 0,
                         expanding: bool = False,

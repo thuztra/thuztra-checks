@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+# version and date-released are added at a release.
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: thuztra-checks
+type: software
+authors:
+  - name: "Thuztra"
+license: Apache-2.0
+repository-code: "https://github.com/thuztra/thuztra-checks"

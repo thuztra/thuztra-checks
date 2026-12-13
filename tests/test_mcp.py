@@ -329,6 +329,9 @@ def test_mcp_tries_bounds_and_no_tuning_params():
     assert props["check_returns"] == {"returns", "returns_csv_path", "tries",
                                       "trials_matrix_csv_path"}
     assert props["list_checks"] == set()
+    assert props["check_parameter_stability"] == {"grid", "tolerance"}
+    assert props["make_splits"] == {"method", "n", "train_size", "test_size", "step",
+                                    "expanding", "n_splits", "embargo"}
     schema = next(t for t in listed if t.name == "check_returns").input_schema
     assert schema["properties"]["tries"]["type"] == "integer"
     assert schema["properties"]["tries"]["maximum"] == 10**9
@@ -376,7 +379,7 @@ def test_mcp_no_grade_fields(proj):
     async def tools(c):
         return await c.list_tools(), c.instructions, c.server_info
     listed, instructions, info = session(tools)
-    assert sorted(t.name for t in listed.tools) == ["check_returns", "list_checks"]
+    assert sorted(t.name for t in listed.tools) == ["check_parameter_stability", "check_returns", "list_checks", "make_splits"]
 
     # All checks fail or do not run: still not an error.
     losing = RNG.normal(-0.002, 0.01, 300)
@@ -420,7 +423,9 @@ def test_mcp_descriptions_no_claims():
         texts.append(t.description or "")
         texts.append(json.dumps(t.input_schema))
         texts.append(json.dumps(t.output_schema))
-        assert "self-reported" in (t.description or "") or t.name == "list_checks"
+        # Every tool that takes a trial count says it is self-reported.
+        takes_tries = "tries" in (t.input_schema or {}).get("properties", {})
+        assert "self-reported" in (t.description or "") or not takes_tries, t.name
     texts.append(wire(call("list_checks", {})))
     server_json = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
     texts += [server_json.get("description", ""), server_json.get("title", "")]

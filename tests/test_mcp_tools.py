@@ -71,10 +71,10 @@ def test_eval_cases_fit_the_served_tools():
     jsonschema = pytest.importorskip("jsonschema")
     cases = json.loads(CASES.read_text(encoding="utf-8"))
     tools = _tools()
-    assert len(cases) == 15
-    assert len({c["id"] for c in cases}) == 15
+    assert len(cases) == 17
+    assert len({c["id"] for c in cases}) == 17
     kinds = {c["expect"]["tool"] for c in cases}
-    assert kinds == {"check_returns", "list_checks", None}
+    assert kinds == set(tools) | {None}
     for c in cases:
         assert c["request"].strip(), c["id"]
         tool = c["expect"]["tool"]
@@ -105,6 +105,10 @@ def test_eval_grader():
     assert not mod.grade(case, None)
     none_case = {"expect": {"tool": None}}
     assert mod.grade(none_case, None) and not mod.grade(none_case, ("list_checks", {}))
+    # The eval allows, and can grade, every served tool.
+    assert set(mod.TOOLS) == set(_tools()) and len(mod.TOOLS) == len(_tools())
+    assert mod._decisive([("list_checks", {}), ("make_splits", {"n": 5})]) == \
+        ("make_splits", {"n": 5})
 
 
 def test_mcp_prices_get_the_fix(tmp_path):

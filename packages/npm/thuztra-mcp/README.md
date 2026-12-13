@@ -12,9 +12,11 @@ installed.
 ```
 
 Pin the version as above, so your agent never starts a release you have not
-chosen. Two tools: `check_returns` runs six published checks on per-period
+chosen. Four tools: `check_returns` runs six published checks on per-period
 returns and reports each one on its own; `list_checks` lists what each check
-computes. There is no overall result, and the trial count you pass is
+computes; `check_parameter_stability` runs a heuristic scan on a parameter
+grid; `make_splits` gives walk-forward or purged k-fold train/test index
+ranges. There is no overall result, and the trial count you pass is
 self-reported and not verified.
 
 Without npm: `uvx thuztra-mcp`. Documentation:

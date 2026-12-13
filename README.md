@@ -3,6 +3,8 @@
 
 <!-- mcp-name: io.github.thuztra/thuztra-checks -->
 
+[![thuztra/thuztra-checks MCP server](https://glama.ai/mcp/servers/thuztra/thuztra-checks/badges/score.svg)](https://glama.ai/mcp/servers/thuztra/thuztra-checks)
+
 Published overfitting checks for trading-strategy backtests, in plain Python.
 Each check is a pure function with a citation. Apache-2.0. No network calls,
 no telemetry. Depends on numpy and scipy only.
@@ -195,7 +197,7 @@ Gemini CLI (`.gemini/settings.json`):
 { "mcpServers": { "thuztra": { "command": "uvx", "args": ["thuztra-mcp"] } } }
 ```
 
-Two tools:
+Four tools:
 
 - `check_returns`: runs the six checks of the report on per-period returns
   (inline `returns`, or `returns_csv_path`), with `tries` and an optional
@@ -204,7 +206,21 @@ Two tools:
   result. `isError` is set only when the input could not be used, never
   because a check failed. Every result states that the trial count is
   self-reported and ends with https://thuztra.com/?ref=mcp.
-- `list_checks`: what each check computes, what it needs and its source.
+- `list_checks`: what each check of `check_returns` computes, what it needs
+  and its source. It runs nothing.
+- `check_parameter_stability`: the parameter-stability scan on an inline
+  `grid` of points (`params`, one number per parameter, and `metric`,
+  higher is better), with an optional `tolerance` (default 0.10). It comes
+  back like a check: value (the share of the best point's neighbours within
+  the tolerance), cutoff 0.5, status, reason and source. It is a heuristic,
+  not a published test.
+- `make_splits`: walk-forward or purged k-fold train/test splits with an
+  embargo, from integers only (`method`, `n`, and the sizes). Each fold
+  comes back as 0-based index ranges (start and end both included, with a
+  count), never as full index lists. It runs no check.
+
+`list_checks` lists only the six checks of `check_returns`; the other two
+tools describe themselves.
 
 Files: the server reads only regular `.csv` files inside the project folder.
 The project folder is the roots your MCP client sends; if the client sends
@@ -216,7 +232,11 @@ the same message, which never repeats the path or the file's content.
 Limits: files up to 32 MiB and 100,000 rows; a trial matrix up to 256
 columns and 2,000,000 cells; up to 100,000 inline returns; each return
 between -100 and 100; `tries` a whole number from 1 to 1,000,000,000. The
-bootstrap size, partitions and seed are not exposed (library defaults). One call runs
+bootstrap size, partitions and seed are not exposed (library defaults).
+`make_splits`: `n` up to 100,000 and at most 100 folds (more is refused with
+the fix, never cut short). `check_parameter_stability`: up to 10,000 grid
+points, 1 to 4 parameters and a dense grid of up to 1,000,000 cells (the
+product of the number of distinct values of each parameter). One call runs
 at a time.
 
 Telemetry: the server makes no network calls and sends nothing unless you
