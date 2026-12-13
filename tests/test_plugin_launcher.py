@@ -166,19 +166,20 @@ def test_static_check_is_red_on_a_short_cooldown():
 
 # Round 2 (b): `check` re-runs bump's provenance and the cooldown -------------
 NOW = dt.datetime(2026, 12, 20, tzinfo=dt.timezone.utc)
-TRUTH = {k: PIN[k] for k in plugin_lock.PROVENANCE_KEYS}  # what GitHub says for 0.3.0
+TRUTH = {k: PIN[k] for k in plugin_lock.PROVENANCE_KEYS}  # what GitHub says for the pinned release
+VER = PIN["thuztra"]  # the pinned version, so a release bump does not break these fakes
 
 
 def _github(run_id=PIN["release"]["publish_run"], **run_kw):
-    """A fake `gh api` for release v0.3.0 and its publish run."""
+    """A fake `gh api` for the pinned release and its publish run."""
     run = {"id": run_id, "head_sha": PIN["release"]["commit"], "event": "release",
            "conclusion": "success", "path": ".github/workflows/publish.yml",
            "head_branch": PIN["release"]["tag"], "updated_at": PIN["exclude_newer_thuztra"],
            "repository": {"full_name": plugin_lock.REPO},
            "head_repository": {"full_name": plugin_lock.REPO}, **run_kw}
     answers = {
-        f"repos/{plugin_lock.REPO}/releases/tags/v0.3.0": {"draft": False, "prerelease": False},
-        f"repos/{plugin_lock.REPO}/commits/v0.3.0": {"sha": PIN["release"]["commit"]},
+        f"repos/{plugin_lock.REPO}/releases/tags/v{VER}": {"draft": False, "prerelease": False},
+        f"repos/{plugin_lock.REPO}/commits/v{VER}": {"sha": PIN["release"]["commit"]},
         f"repos/{plugin_lock.REPO}/actions/runs/{PIN['release']['publish_run']}": run,
     }
 
@@ -194,7 +195,7 @@ def _dists(run_id):
 
 
 def test_release_record_derives_exactly_the_provenance_fields():
-    rec = plugin_lock.release_record("0.3.0", PIN["release"]["publish_run"], _github(), _dists)
+    rec = plugin_lock.release_record(VER, PIN["release"]["publish_run"], _github(), _dists)
     assert rec == TRUTH
 
 
@@ -205,7 +206,7 @@ def test_release_record_derives_exactly_the_provenance_fields():
 ])
 def test_release_record_refuses_a_run_that_is_not_our_release_publish(run_kw):
     with pytest.raises(plugin_lock.ProvenanceError):
-        plugin_lock.release_record("0.3.0", PIN["release"]["publish_run"], _github(**run_kw), _dists)
+        plugin_lock.release_record(VER, PIN["release"]["publish_run"], _github(**run_kw), _dists)
 
 
 def test_check_is_red_on_the_verifier_provenance_tamper():
@@ -221,7 +222,7 @@ def test_provenance_is_skipped_only_when_unchanged_from_the_base():
     def derive(v, r):
         raise AssertionError("re-derived")
     assert plugin_lock.provenance_problems(PIN, dict(PIN), derive) == []
-    changed = dict(PIN, files={**PIN["files"], "thuztra-0.3.0.tar.gz": "0" * 64})
+    changed = dict(PIN, files={**PIN["files"], f"thuztra-{VER}.tar.gz": "0" * 64})
     with pytest.raises(AssertionError):  # a changed record is always re-derived
         plugin_lock.provenance_problems(changed, dict(PIN), derive)
     # A base change to an unrelated field (a relock) does not skip re-checking a changed record.
@@ -266,7 +267,7 @@ def _lock_for(pin):
 HOSTILE = {
     "uv": "0.11.0",
     "thuztra": "0.3.1",
-    "files": {**PIN["files"], "thuztra-0.3.0-py3-none-any.whl": "e" * 64},
+    "files": {**PIN["files"], f"thuztra-{VER}-py3-none-any.whl": "e" * 64},
     "release": {"tag": "v0.3.0", "commit": "0" * 40, "publish_run": 1},
     "exclude_newer_thuztra": "2026-12-19T00:00:00Z",
     "exclude_newer": "2026-12-19T00:00:00Z",

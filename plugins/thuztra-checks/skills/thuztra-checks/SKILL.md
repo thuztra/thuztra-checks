@@ -13,7 +13,9 @@ is no overall grade, and you must not invent one.
 
 ## How to run it
 
-Use the MCP server's tools, `check_returns` and `list_checks`. This plugin
+Use the MCP server's tools: `check_returns` for the published checks on
+returns, `list_checks` to describe them, `check_parameter_stability` for a
+parameter grid, and `make_splits` for train/test ranges. This plugin
 starts the server with uv from a lock file that pins every package by hash.
 The server reads only `.csv` files inside the project folder.
 
