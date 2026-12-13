@@ -13,10 +13,10 @@ is no overall grade, and you must not invent one.
 
 ## How to run it
 
-Prefer the MCP server when it is connected (tools `check_returns` and
-`list_checks`; in releases after 0.3.0, also `check_parameter_stability`
-for a heuristic scan of a parameter grid and `make_splits` for walk-forward
-or purged k-fold train/test index ranges). It starts with `uvx thuztra-mcp`
+Prefer the MCP server when it is connected (tools `check_returns`,
+`list_checks`, `check_parameter_stability` for a heuristic scan of a
+parameter grid, and `make_splits` for walk-forward or purged k-fold
+train/test index ranges; 0.3.0 and older serve only the first two). It starts with `uvx thuztra-mcp`
 (in the Claude Code plugin: `uv run` from a hash-pinned lock) and reads only
 `.csv` files inside the project folder.
 
