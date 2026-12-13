@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "thuztra-checks",
   "version": "0.4.0",
-  "description": "Published overfitting checks for trading-strategy backtests (PSR, Deflated Sharpe, MinTRL, PBO, block-bootstrap luck check, White's Reality Check), each reported on its own. Adds the thuztra-checks MCP server (stdio, run by uv from a hash-pinned lock, no network calls at run time) and a skill that says when to use it. The skill for the Thuztra desktop app is in the thuztra/claude-plugins marketplace.",
+  "description": "Published overfitting checks for trading-strategy backtests (PSR, Deflated Sharpe, MinTRL, PBO, block-bootstrap luck check, White's Reality Check), each reported on its own. Adds the thuztra-checks MCP server (stdio, run from a hash-pinned lock, no network calls at run time) and a skill that says when to use it. The skill for the Thuztra desktop app is in the separate thuztra plugin.",
   "author": {
     "name": "Thuztra",
     "url": "https://thuztra.com"

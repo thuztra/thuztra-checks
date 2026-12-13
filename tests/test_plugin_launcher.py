@@ -64,9 +64,16 @@ def test_mcp_entry_is_the_documented_form():
     assert "mcpServers" not in MANIFEST  # one place only: .mcp.json, as the checklist shows
 
 
-def test_readme_shows_the_exact_command():
+def test_readme_says_what_runs_in_words():
+    """The directory's policy check refuses commands in plugin text, so the
+    plugin README states what the command does (test_mcp_entry_is_the_documented_form
+    pins the command itself) and the root README names uv."""
     readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
-    assert "uv " + " ".join(DOC_ARGS) in readme
+    runs = readme.split("## What it runs", 1)[1].split("\n## ", 1)[0]
+    for fact in ("pins every package by version and SHA-256 hash", "only prebuilt wheels",
+                 "never fetches a Python", "refuses\n  to start",
+                 "release workflow built and published"):
+        assert fact in runs, fact
 
 
 # A3, A5, A8: nothing else in the plugin folder ---------------------------
@@ -424,13 +431,18 @@ def test_privacy_policy_and_requirements_in_readme():
     policy = readme.split("## Privacy Policy", 1)[1].split("\n## ", 1)[0]
     for part in ("Data collection", "Use", "Storage", "Third-party sharing", "Retention", "Contact"):
         assert f"**{part}.**" in policy, part
-    assert "https://thuztra.com/privacy" in policy
+    # The link lives in plugin.json's link field: the policy check refuses
+    # web addresses in plugin text.
+    assert "Thuztra privacy policy" in policy
     assert MANIFEST["privacyPolicyUrl"] == "https://thuztra.com/privacy"
-    for fact in ("files.pythonhosted.org", "User-Agent", "after each plugin\nupdate"):
+    for fact in ("Python Package Index's file host", "User-Agent", "after each plugin\nupdate"):
         assert fact in policy, fact
-    for fact in ("uv 0.6.12 or newer", "Python 3.12 or newer", "Intel Macs are not supported",
-                 "MCP_TIMEOUT=120000"):
+    for fact in ("version 0.6.12 or newer", "Python 3.12 or newer", "Intel Macs are not supported",
+                 "longer MCP start-up time\nlimit"):
         assert fact in readme, fact
+    root = (ROOT / "README.md").read_text(encoding="utf-8")
+    for fact in ("uv 0.6.12 or newer", "MCP_TIMEOUT=120000"):
+        assert fact in root, fact
     assert readme.count('\n- "') >= 3  # three example prompts
 
 

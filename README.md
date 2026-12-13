@@ -163,7 +163,11 @@ Claude Code plugin (the MCP server plus a skill that says when and how to
 use the checks), from this repo. It lives in `plugins/thuztra-checks/` and
 starts the server with `uv run` from a lock that pins every package by hash.
 It needs uv 0.6.12 or newer and Python 3.12 or newer, on Linux, Windows or an
-Apple silicon Mac; see [its README](plugins/thuztra-checks/README.md).
+Apple silicon Mac; see [its README](plugins/thuztra-checks/README.md). uv's
+setup steps are at https://docs.astral.sh/uv/getting-started/installation/.
+The first start downloads about 60 MB from PyPI; if `/mcp` shows that the
+server failed on that start, start Claude Code once with a longer limit, for
+example `MCP_TIMEOUT=120000 claude`.
 
 ```bash
 /plugin install thuztra-checks --marketplace thuztra/thuztra-checks
