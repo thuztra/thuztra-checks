@@ -3,6 +3,8 @@
 
 <!-- mcp-name: io.github.thuztra/thuztra-checks -->
 
+[![thuztra/thuztra-checks MCP server](https://glama.ai/mcp/servers/thuztra/thuztra-checks/badges/score.svg)](https://glama.ai/mcp/servers/thuztra/thuztra-checks)
+
 Published overfitting checks for trading-strategy backtests, in plain Python.
 Each check is a pure function with a citation. Apache-2.0. No network calls,
 no telemetry. Depends on numpy and scipy only.
