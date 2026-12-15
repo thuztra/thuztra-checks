@@ -1,12 +1,13 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-# thuztra
+# thuztra: overfitting and data-snooping checks for trading backtests
 
 <!-- mcp-name: io.github.thuztra/thuztra-checks -->
 
 [![thuztra/thuztra-checks MCP server](https://glama.ai/mcp/servers/thuztra/thuztra-checks/badges/score.svg)](https://glama.ai/mcp/servers/thuztra/thuztra-checks)
 
-Published overfitting checks for trading-strategy backtests, in plain Python.
-Each check is a pure function with a citation. Apache-2.0. No network calls,
+Published overfitting and data-snooping checks for trading-strategy backtests,
+in plain Python: Deflated Sharpe, PBO, White's Reality Check, and purged,
+embargoed train/test splits. Each check is a pure function with a citation. Apache-2.0. No network calls,
 no telemetry. Depends on numpy and scipy only.
 
 Want to learn the method behind each check? The lessons and the course are at

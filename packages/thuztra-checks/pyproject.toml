@@ -9,7 +9,7 @@ build-backend = "hatchling.build"
 [project]
 name = "thuztra-checks"
 version = "0.4.0"
-description = "Command for the thuztra overfitting checks: each check reported on its own."
+description = "Command for the thuztra overfitting and data-snooping checks: each check reported on its own."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]

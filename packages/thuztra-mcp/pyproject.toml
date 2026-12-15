@@ -8,7 +8,7 @@ build-backend = "hatchling.build"
 [project]
 name = "thuztra-mcp"
 version = "0.4.0"
-description = "MCP server for the thuztra overfitting checks: each check reported on its own."
+description = "MCP server for the thuztra overfitting and data-snooping checks: each check reported on its own."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
