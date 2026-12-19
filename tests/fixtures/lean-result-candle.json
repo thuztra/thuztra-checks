@@ -1,0 +1,52 @@
+{
+  "rollingWindow": {},
+  "totalPerformance": {"tradeStatistics": {}, "portfolioStatistics": {}, "closedTrades": []},
+  "charts": {
+    "Benchmark": {
+      "name": "Benchmark",
+      "chartType": 0,
+      "series": {
+        "Benchmark": {"name": "Benchmark", "unit": "$", "index": 0, "seriesType": 0,
+                      "values": [[1704085200, 470.0], [1704690000, 480.0]],
+                      "color": "", "scatterMarkerSymbol": "none"}
+      }
+    },
+    "Strategy Equity": {
+      "name": "Strategy Equity",
+      "chartType": 0,
+      "series": {
+        "Equity": {
+          "name": "Equity", "unit": "$", "index": 0, "seriesType": 2,
+          "values": [
+            [1704085200, 100000.0, 100000.0, 100000.0, 100000.0],
+            [1704121200, 100000.0, 100600.0, 99900.0, 100500.0],
+            [1704142800, 100500.0, 101100.0, 100400.0, 101000.0],
+            [1704171600, 101000.0, 101000.0, 101000.0, 101000.0],
+            [1704218400, 101000.0, 101050.0, 99900.0, 99990.0],
+            [1704258000, 99990.0, 99990.0, 99990.0, 99990.0],
+            [1704312000, 99990.0, 101100.0, 99900.0, 101000.0],
+            [1704344400, 101000.0, 101000.0, 101000.0, 101000.0],
+            [1704398400, 101000.0, 101000.0, 100400.0, 100495.0],
+            [1704430800, 100495.0, 100495.0, 100495.0, 100495.0],
+            [1704484800, 100495.0, 101600.0, 100400.0, 101500.0],
+            [1704517200, 101500.0, 101500.0, 101500.0, 101500.0],
+            [1704603600, 101500.0, 101500.0, 101500.0, 101500.0],
+            [1704690000, 101500.0, 101500.0, 101500.0, 101500.0],
+            [1704744000, 101500.0, 102600.0, 101400.0, 102515.0]
+          ]
+        },
+        "Return": {
+          "name": "Return", "unit": "%", "index": 1, "seriesType": 1,
+          "values": [[1704085200, 0.0], [1704690000, 1.5]],
+          "color": "", "scatterMarkerSymbol": "none"
+        }
+      }
+    }
+  },
+  "orders": {},
+  "profitLoss": {},
+  "statistics": {"Total Orders": "4", "Sharpe Ratio": "1.0"},
+  "runtimeStatistics": {"Equity": "$102,515.00"},
+  "state": {"Name": "Synthetic fixture", "Status": "Completed"},
+  "algorithmConfiguration": {"name": "Synthetic fixture", "parameters": {}}
+}
