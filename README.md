@@ -20,7 +20,7 @@ Install or run, one line per route:
 ```bash
 uvx thuztra-checks check returns.csv --tries 30           # uv, no install
 pipx install thuztra-checks                               # own venv; then: thuztra-checks ...
-npx -y thuztra-checks@0.4.1 check returns.csv --tries 30  # npm launcher (needs Node AND uv)
+npx -y thuztra-checks@0.5.0 check returns.csv --tries 30  # npm launcher (needs Node AND uv)
 npx skills add thuztra/thuztra-checks                     # the skill, for agents that read skills
 ```
 
@@ -57,14 +57,14 @@ Claude Code:
 
 ```bash
 claude mcp add thuztra -- uvx thuztra-mcp
-claude mcp add thuztra -- npx -y thuztra-mcp@0.4.1
+claude mcp add thuztra -- npx -y thuztra-mcp@0.5.0
 ```
 
 Codex:
 
 ```bash
 codex mcp add thuztra -- uvx thuztra-mcp
-codex mcp add thuztra -- npx -y thuztra-mcp@0.4.1
+codex mcp add thuztra -- npx -y thuztra-mcp@0.5.0
 ```
 
 or in `~/.codex/config.toml`:
@@ -73,7 +73,7 @@ or in `~/.codex/config.toml`:
 [mcp_servers.thuztra]
 command = "uvx"
 args = ["thuztra-mcp"]
-# or: command = "npx", args = ["-y", "thuztra-mcp@0.4.1"]
+# or: command = "npx", args = ["-y", "thuztra-mcp@0.5.0"]
 ```
 
 The skill as a Codex plugin:
@@ -106,7 +106,7 @@ Run it once without installing (needs [uv](https://docs.astral.sh/uv/)):
 
 ```bash
 uvx thuztra-checks check returns.csv --tries 30         # the thuztra-checks package pins thuztra
-npx -y thuztra-checks@0.4.1 check returns.csv --tries 30 # from npm: runs the same PyPI version through uv
+npx -y thuztra-checks@0.5.0 check returns.csv --tries 30 # from npm: runs the same PyPI version through uv
 ```
 
 The npm packages `thuztra`, `thuztra-checks` and `thuztra-mcp` are launchers:
@@ -185,7 +185,7 @@ Cursor and other MCP clients), over stdio:
 
 ```bash
 uvx thuztra-mcp                      # the thuztra-mcp package pins thuztra[mcp]
-npx -y thuztra-mcp@0.4.1             # from npm (needs Node and uv); pin the version in MCP configs
+npx -y thuztra-mcp@0.5.0             # from npm (needs Node and uv); pin the version in MCP configs
 pip install 'thuztra[mcp]' && thuztra-checks mcp      # or, in your own venv
 ```
 

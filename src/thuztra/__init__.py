@@ -9,7 +9,7 @@ Any trial count you pass in is self-reported and is not verified.
 No network access, no telemetry.
 """
 
-__version__ = "0.4.1"
+__version__ = "0.5.0"
 
 from ._validate import InputError
 from .bootstrap import luck_check, stationary_bootstrap_indices, white_reality_check
