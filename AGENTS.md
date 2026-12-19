@@ -14,7 +14,7 @@ thuztra-checks check returns.csv --tries 30 --json
 - Exit codes: 0 the checks ran (read each status; 0 is not "passed"), 2 bad
   input or arguments (stderr has `error:` and `fix:`), 3 internal error.
   The npm launcher adds 127 (no uv) and 1 (uv older than 0.8.4).
-- MCP server: `uvx thuztra-mcp` needs uv; `npx -y thuztra-mcp@0.4.0` needs
+- MCP server: `uvx thuztra-mcp` needs uv; `npx -y thuztra-mcp@0.4.1` needs
   Node and uv; without uv, `pipx install thuztra-mcp` and run `thuztra-mcp`.
   Run `thuztra-checks doctor` before you write an MCP config.
 - Give returns, not prices. Prices, equity curves and gross returns (1 + r)

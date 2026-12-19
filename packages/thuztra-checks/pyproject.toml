@@ -8,14 +8,14 @@ build-backend = "hatchling.build"
 
 [project]
 name = "thuztra-checks"
-version = "0.4.0"
-description = "Command for the thuztra overfitting and data-snooping checks: each check reported on its own."
+version = "0.4.1"
+description = "Deflated Sharpe ratio, probability of backtest overfitting (PBO) and data-snooping checks for trading backtests, from the command line. Each check is reported on its own."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "Thuztra", email = "team@thuztra.com" }]
-dependencies = ["thuztra==0.4.0"]
+dependencies = ["thuztra==0.4.1"]
 classifiers = [
     "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
@@ -24,7 +24,7 @@ classifiers = [
 
 [project.optional-dependencies]
 # `thuztra-checks mcp` needs the MCP SDK, as in the main package.
-mcp = ["thuztra[mcp]==0.4.0"]
+mcp = ["thuztra[mcp]==0.4.1"]
 
 [project.urls]
 Homepage = "https://thuztra.com/?ref=oss"
