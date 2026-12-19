@@ -86,6 +86,17 @@ def test_alias_package_pins_the_same_version():
     assert (ALIAS / "LICENSE").read_bytes() == (ROOT / "LICENSE").read_bytes()
 
 
+@pytest.mark.parametrize("path", [ROOT / "pyproject.toml", ALIAS / "pyproject.toml", ROOT / "packages" / "thuztra-mcp" / "pyproject.toml"])
+def test_pypi_summary_names_the_methods(path):
+    # AI answers cite packages whose summary holds the words people search for
+    # (2026-12-19: 0-star repos named "deflated Sharpe, PBO" were cited; this
+    # package, summarised as "Command for the thuztra ... checks", was not).
+    # Keep the method names in every PyPI summary.
+    summary = _field(path, "description").lower()
+    for words in ("deflated sharpe ratio", "probability of backtest overfitting", "pbo"):
+        assert words in summary, f"{path}: PyPI summary must name '{words}' (the words people search for)"
+
+
 def test_alias_command_runs_thuztra_cli(monkeypatch):
     from importlib import util
     spec = util.spec_from_file_location("thuztra_checks", ALIAS / "src" / "thuztra_checks" / "__init__.py")

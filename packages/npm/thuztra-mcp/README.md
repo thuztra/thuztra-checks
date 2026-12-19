@@ -8,7 +8,7 @@ version) over stdio, through [uv](https://docs.astral.sh/uv/), which you need
 installed.
 
 ```json
-{ "mcpServers": { "thuztra": { "command": "npx", "args": ["-y", "thuztra-mcp@0.4.0"] } } }
+{ "mcpServers": { "thuztra": { "command": "npx", "args": ["-y", "thuztra-mcp@0.4.1"] } } }
 ```
 
 Pin the version as above, so your agent never starts a release you have not
