@@ -1,16 +1,16 @@
 {
   "uv": "0.12.3",
-  "thuztra": "0.4.1",
+  "thuztra": "0.5.0",
   "files": {
-    "thuztra-0.4.1.tar.gz": "5b135658f35736196d215d188e6ee15b23cffb4ad47467209136a69b53c42844",
-    "thuztra-0.4.1-py3-none-any.whl": "22ea25f0c11e1abfcac8444ff5635aa87193162156c753a15491ac13ee5e8605"
+    "thuztra-0.5.0.tar.gz": "71a0503f8635f4a8b19c9205e76fccf035c66c82b970cea0866658dee4c381ec",
+    "thuztra-0.5.0-py3-none-any.whl": "3ba79a341ab55cceaec9c8f3680d81111ba820f5421ff15dd041e98a8a58fde1"
   },
   "release": {
-    "tag": "v0.4.1",
-    "commit": "fd67befaf7cc117c8844f41827feba69c597622d",
-    "publish_run": 50467324928
+    "tag": "v0.5.0",
+    "commit": "ee1f63f902bcbde046ca838cbbb16795ebd126b9",
+    "publish_run": 50482316385
   },
-  "exclude_newer_thuztra": "2026-12-19T08:56:19Z",
+  "exclude_newer_thuztra": "2026-12-19T11:51:37Z",
   "exclude_newer": "2026-12-12T00:00:00Z",
-  "locked_at": "2026-12-19T08:56:58Z"
+  "locked_at": "2026-12-19T11:59:01Z"
 }
