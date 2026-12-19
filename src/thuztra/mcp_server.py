@@ -42,6 +42,7 @@ from . import __version__
 from ._validate import PRICES_FIX, InputError, refuse_prices
 from .bootstrap import BOOT_SOURCE, WHITE_SOURCE
 from .cli import decode_csv_bytes, parse_csv_lines, returns_from_rows
+from .lean import parse_lean_json, returns_from_lean_result
 from .pbo import PBO_CUTOFF, PBO_SOURCE
 from .report import (SELF_REPORTED_NOTE, _fmt, _num, _status, render_report, report_data,
                      run_checks)
@@ -71,12 +72,14 @@ MAX_ABS_NUMBER = 1e300
 LOCK_WAIT_SECONDS = 60.0
 ROOTS_TIMEOUT_SECONDS = 10.0
 
-FILE_ERROR = ("A CSV file could not be used. Give the absolute path of a regular .csv file, "
-              "at most 32 MiB, inside the project folder (the client's MCP roots, or the "
-              "folder the server started in).")
+FILE_ERROR = ("A file could not be used. Give the absolute path of a regular file, at most "
+              "32 MiB, inside the project folder (the client's MCP roots, or the folder the "
+              "server started in): a .csv file, or for lean_result_json_path the LEAN "
+              "backtest result .json file.")
 BUSY_ERROR = "Another check is still running. Try again in a minute."
 INTERNAL_ERROR = "Internal error. The checks did not run."
-ONE_OF_ERROR = "Give exactly one of returns (a list of numbers) and returns_csv_path."
+ONE_OF_ERROR = ("Give exactly one of returns (a list of numbers), returns_csv_path and "
+                "lean_result_json_path.")
 TRIES_ERROR = "tries must be a JSON integer from 1 to 1000000000."
 RETURNS_ERROR = ("returns must be a list of 1 to 100000 JSON numbers "
                  "(not strings, booleans or nested lists).")
@@ -140,14 +143,15 @@ CHECK_RETURNS_DESCRIPTION = (
     "Runs six published overfitting checks on one strategy's per-period returns: "
     "Probabilistic and Deflated Sharpe Ratio, Minimum Track Record Length, block-bootstrap "
     "luck check, PBO (CSCV) and White's Reality Check.\n"
-    "Input: tries (required) and exactly one of returns (an inline list of numbers, oldest "
-    "first, 0.01 = 1%) or returns_csv_path (absolute path of a .csv file inside the project "
-    "folder). Optional trials_matrix_csv_path: one column of returns per variant tried; PBO "
-    "and White's Reality Check need it and show 'not run' without it. Give returns, not "
-    "prices: prices or an equity curve are refused with the fix. Needs 30+ returns.\n"
-    "tries is how many variants were tried in total, including discarded ones. It is "
-    "self-reported and not verified; a smaller count makes the Deflated Sharpe Ratio look "
-    "better than it is, so ask the user rather than guess.\n"
+    "Input: tries (required) and exactly one of returns (inline numbers, oldest first, "
+    "0.01 = 1%), returns_csv_path (absolute .csv path in the project folder) or "
+    "lean_result_json_path (a LEAN/QuantConnect backtest result .json, read as daily "
+    "returns). Optional trials_matrix_csv_path: one column of returns per "
+    "variant tried; PBO and White's Reality Check need it. Give returns, not prices; a "
+    "price or equity curve CSV is refused with the fix. Needs 30+ returns.\n"
+    "tries is how many variants were tried, including discarded ones. It is "
+    "self-reported, not verified; too small a count flatters the Deflated Sharpe "
+    "Ratio; ask the user rather than guess.\n"
     "Returns: per check its name, status (pass, fail or not run), value, cutoff, reason "
     "and source. No overall result. isError is set only when the input could not be used, "
     "with the fix; a failing check is not an error.\n"
@@ -211,6 +215,13 @@ CHECK_RETURNS_SCHEMA = {
                            "column of per-period returns, with an optional first date "
                            "column and an optional header row. Use this or returns.",
             "examples": ["/home/me/project/returns.csv"]},
+        "lean_result_json_path": {
+            "type": "string", "maxLength": MAX_PATH_CHARS,
+            "description": "Absolute path of a QuantConnect/LEAN backtest result .json file "
+                           "(the full <id>.json, not a resampled one) inside the project folder, at "
+                           "most 32 MiB. Daily returns are taken from its \"Strategy Equity\" "
+                           "chart. Use this instead of returns or returns_csv_path.",
+            "examples": ["/home/me/project/backtests/2026-01-01_00-00-00/123.json"]},
         "tries": {
             "type": "integer", "minimum": 1, "maximum": MAX_TRIES,
             "description": "How many strategy variants were tried in total, including "
@@ -369,12 +380,12 @@ class Unusable(Exception):
 
 # ---------------------------------------------------------------- paths ---
 
-def _classify_path(raw: Any, windows: bool | None = None) -> str:
+def _classify_path(raw: Any, windows: bool | None = None, suffix: str = ".csv") -> str:
     """String-only checks, made before any filesystem call.
 
     Refuses UNC and device paths (which on Windows open a network or device
     connection even for a stat), relative paths, reserved device names and
-    anything but a ``.csv`` suffix.
+    anything but the given suffix (``.csv`` by default).
     """
     if windows is None:
         windows = os.name == "nt"
@@ -384,7 +395,7 @@ def _classify_path(raw: Any, windows: bool | None = None) -> str:
         raise Unusable()
     if raw[:2] in ("\\\\", "//", "\\/", "/\\"):
         raise Unusable()
-    if not raw.lower().endswith(".csv"):
+    if not raw.lower().endswith(suffix):
         raise Unusable()
     if windows:
         p = PureWindowsPath(raw)
@@ -406,14 +417,14 @@ def _inside(real: str, root: str) -> bool:
         return False
 
 
-def _resolve_path(raw: Any, roots: list[str]) -> str:
-    """Real path of ``raw`` if it is a .csv path inside one of ``roots``."""
-    path = _classify_path(raw)
+def _resolve_path(raw: Any, roots: list[str], suffix: str = ".csv") -> str:
+    """Real path of ``raw`` if it is a ``suffix`` path inside one of ``roots``."""
+    path = _classify_path(raw, suffix=suffix)
     try:
         real = os.path.realpath(path)
     except (OSError, ValueError):
         raise Unusable() from None
-    if not real.lower().endswith(".csv") or not any(_inside(real, r) for r in roots):
+    if not real.lower().endswith(suffix) or not any(_inside(real, r) for r in roots):
         raise Unusable()
     return real
 
@@ -596,6 +607,18 @@ def _file_returns(raw: Any, roots: list[str]) -> np.ndarray:
     return x
 
 
+def _file_lean(raw: Any, roots: list[str]) -> np.ndarray:
+    data = _read_regular_file(_resolve_path(raw, roots, suffix=".json"))
+    try:
+        x = returns_from_lean_result(parse_lean_json(data))
+    except InputError as exc:  # fixed texts from thuztra.lean, no file content
+        raise _unusable(exc) from None
+    if x.size > MAX_ROWS:
+        raise Unusable(ROWS_ERROR)
+    _check_range(x)
+    return x
+
+
 def _file_matrix(raw: Any, roots: list[str]) -> np.ndarray:
     m = np.asarray(_file_rows(raw, roots, "trials matrix file"), dtype=float)
     if m.shape[1] > MAX_COLUMNS:
@@ -609,11 +632,13 @@ def _file_matrix(raw: Any, roots: list[str]) -> np.ndarray:
 
 def _check_returns(returns: Any, returns_csv_path: Any, tries: Any,
                    trials_matrix_csv_path: Any, client_roots: list[str] | None,
-                   launch_root: str | None) -> tuple[str, dict | None]:
+                   launch_root: str | None,
+                   lean_result_json_path: Any = None) -> tuple[str, dict | None]:
     """Run one call. Returns (text, structured) or (error text, None)."""
     try:
         n_trials = _strict_tries(tries)
-        if (returns is None) == (returns_csv_path is None):
+        given = [v is not None for v in (returns, returns_csv_path, lean_result_json_path)]
+        if sum(given) != 1:
             raise Unusable(ONE_OF_ERROR)
         x = _inline_returns(returns) if returns is not None else None
         roots = [os.path.realpath(r) for r in (client_roots or [])]
@@ -622,7 +647,9 @@ def _check_returns(returns: Any, returns_csv_path: Any, tries: Any,
         if not _LOCK.acquire(timeout=LOCK_WAIT_SECONDS):
             return BUSY_ERROR, None
         try:
-            if x is None:
+            if x is None and lean_result_json_path is not None:
+                x = _file_lean(lean_result_json_path, roots)
+            elif x is None:
                 x = _file_returns(returns_csv_path, roots)
             m = (None if trials_matrix_csv_path is None
                  else _file_matrix(trials_matrix_csv_path, roots))
@@ -928,13 +955,15 @@ def build_server(launch_dir: str | None = None):
     # The published input schema is set by hand below.
     async def check_returns(returns: Any = None, returns_csv_path: Any = None,
                             tries: Any = None, trials_matrix_csv_path: Any = None,
+                            lean_result_json_path: Any = None,
                             ctx: Context = None) -> Annotated[CallToolResult, CheckReport]:
         roots = None
-        if returns_csv_path is not None or trials_matrix_csv_path is not None:
+        if (returns_csv_path is not None or trials_matrix_csv_path is not None
+                or lean_result_json_path is not None):
             roots = await _client_roots(ctx)
         text, data = await anyio.to_thread.run_sync(partial(
             _check_returns, returns, returns_csv_path, tries, trials_matrix_csv_path,
-            roots, launch_root))
+            roots, launch_root, lean_result_json_path))
         return _result(text, data)
 
     def list_checks() -> Annotated[CallToolResult, CheckList]:

@@ -149,6 +149,35 @@ Linux.
 column first and an optional header row are fine). `trials.csv` holds one
 column per trial.
 
+## Check a QuantConnect or LEAN backtest
+
+Run the checks as the next step after a backtest on QuantConnect or on the
+open-source LEAN engine. Give the backtest's result file and the number of
+variants you tried:
+
+```bash
+thuztra-checks check --from-lean backtests/2026-01-01_00-00-00/123.json --tries 30
+```
+
+- The file is the full result `<id>.json`. A local `lean backtest` writes it
+  in the project's `backtests/<timestamp>/` folder. Do not use the other
+  `.json` files there: their equity curve is resampled or missing. A result
+  JSON downloaded from QuantConnect Cloud should work too if it holds the
+  same `charts` section; if it does not, the command says which part is
+  missing.
+- The checks use one return per day: the last value of the "Strategy Equity"
+  chart in each UTC day. A Saturday or Sunday with no change in equity is
+  left out.
+- The result file does not record how many variants you tried, so `--tries`
+  is still required.
+- The file is only read as JSON. Nothing in it is run, and nothing is sent
+  over the network.
+- In Python: `from thuztra.lean import returns_from_lean`. The MCP server's
+  `check_returns` tool takes the same file as `lean_result_json_path`.
+
+This tool is not made by or affiliated with QuantConnect. "QuantConnect" and
+"LEAN" only name the file format it reads.
+
 ## MCP server
 
 The same checks as tools for coding agents (Claude Code, Codex, Gemini CLI,

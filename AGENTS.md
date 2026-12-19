@@ -32,7 +32,10 @@ text = thuztra.check_report(returns, n_trials=N, trial_matrix=M)  # M: T x N ret
 ```
 
 or `thuztra-checks check returns.csv --tries N [--trials-matrix trials.csv]`
-(`python -m thuztra check ...` is the same command). Without installing:
+(`python -m thuztra check ...` is the same command). After a QuantConnect or
+LEAN backtest: `thuztra-checks check --from-lean <id>.json --tries N` reads
+daily returns from the full result file (MCP: `lean_result_json_path`).
+Without installing:
 `uvx --from thuztra thuztra-checks check returns.csv --tries N`.
 
 The command is `thuztra-checks`, never `thuztra`: on Linux `thuztra` is the

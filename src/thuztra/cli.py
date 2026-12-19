@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Command line: ``thuztra-checks check returns.csv --tries N [--json]``.
 
+``check --from-lean <id>.json`` reads daily returns from a QuantConnect/LEAN
+backtest result instead of a CSV (see thuztra.lean).
+
 ``python -m thuztra`` runs the same command. Other subcommands: ``demo``
 (the checks on bundled sample data), ``doctor`` (versions and fixes) and
 ``mcp`` (the MCP server, needs the ``mcp`` extra).
@@ -24,6 +27,7 @@ import numpy as np
 
 from ._validate import InputError, refuse_prices
 from . import __version__
+from .lean import RUN_EXAMPLE as LEAN_RUN_EXAMPLE, returns_from_lean
 from .report import check_report, report_data, run_checks
 
 
@@ -223,7 +227,11 @@ def build_parser(prog: str = COMMAND) -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=f"{COMMAND} {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
     c = sub.add_parser("check", help="run the checks on a returns CSV")
-    c.add_argument("returns_csv", help="CSV of per-period returns of the selected strategy")
+    c.add_argument("returns_csv", nargs="?", default=None,
+                   help="CSV of per-period returns of the selected strategy")
+    c.add_argument("--from-lean", metavar="RESULT_JSON", default=None,
+                   help="read daily returns from a QuantConnect/LEAN backtest result "
+                        "<id>.json instead of a returns CSV")
     c.add_argument("--tries", type=int, required=True,
                    help="how many strategy variants you tried (self-reported, not verified)")
     c.add_argument("--trials-matrix", default=None,
@@ -267,7 +275,13 @@ def _run(returns: np.ndarray, tries: int, matrix: np.ndarray | None, as_json: bo
 
 
 def _check(args) -> None:
-    returns = load_returns_csv(args.returns_csv)
+    if (args.returns_csv is None) == (args.from_lean is None):
+        raise InputError("give exactly one of a returns CSV and --from-lean",
+                         fix=f"Run: {RUN_EXAMPLE}  or: {LEAN_RUN_EXAMPLE}")
+    if args.from_lean is not None:
+        returns = returns_from_lean(args.from_lean)
+    else:
+        returns = load_returns_csv(args.returns_csv)
     matrix = load_matrix_csv(args.trials_matrix) if args.trials_matrix else None
     if args.tries < 1:
         raise InputError("--tries must be at least 1",

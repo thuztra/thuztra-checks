@@ -327,7 +327,7 @@ def test_mcp_tries_bounds_and_no_tuning_params():
     listed = session(tools).tools
     props = {t.name: set((t.input_schema or {}).get("properties", {})) for t in listed}
     assert props["check_returns"] == {"returns", "returns_csv_path", "tries",
-                                      "trials_matrix_csv_path"}
+                                      "trials_matrix_csv_path", "lean_result_json_path"}
     assert props["list_checks"] == set()
     assert props["check_parameter_stability"] == {"grid", "tolerance"}
     assert props["make_splits"] == {"method", "n", "train_size", "test_size", "step",
