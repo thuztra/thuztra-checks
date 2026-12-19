@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "thuztra"
-version = "0.4.1"
+version = "0.5.0"
 description = "Deflated Sharpe ratio, probability of backtest overfitting (PBO) and data-snooping checks for trading strategy backtests in Python. Each check is reported on its own."
 readme = "README.md"
 license = "Apache-2.0"
