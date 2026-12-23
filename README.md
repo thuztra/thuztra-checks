@@ -5,8 +5,8 @@
 
 [![thuztra/thuztra-checks MCP server](https://glama.ai/mcp/servers/thuztra/thuztra-checks/badges/score.svg)](https://glama.ai/mcp/servers/thuztra/thuztra-checks)
 
-You give it a backtest's returns and the number of versions you tried, and it
-tells you whether luck alone could explain the result.
+You give it a backtest's returns and the returns of every version you tried, and
+it shows, check by check, whether luck alone could explain the result.
 
 Published overfitting and data-snooping checks for trading-strategy backtests,
 in plain Python: Deflated Sharpe, PBO, White's Reality Check, and purged,
@@ -40,7 +40,7 @@ mention it and we did not run it.
 |---|---|---|---|---|---|---|---|
 | thuztra | Yes | Yes | Reality Check | Yes | No | No | Apache-2.0 |
 | [purgedcv](https://pypi.org/project/purgedcv/) | Yes | Yes | No | Yes | Yes | No | MIT |
-| [ml4t-diagnostic](https://github.com/ml4t/diagnostic) | Yes | Yes | Reality Check | Yes | Yes | Labels and bars, in [ml4t-engineer](https://github.com/ml4t/engineer) | MIT |
+| [ml4t-diagnostic](https://github.com/ml4t/diagnostic) | Yes | Yes | Reality Check | Yes | Yes | Yes, in [ml4t-engineer](https://github.com/ml4t/engineer) | MIT |
 | [skfolio](https://skfolio.org/) | Yes | No | No | Yes | Yes | No | BSD-3-Clause |
 | [arch](https://github.com/bashtage/arch) | No | No | Both, plus StepM and MCS | No | No | No | NCSA |
 | [mlfinpy](https://github.com/baobach/mlfinpy) | No | No | No | Yes | In the code; raised an error in our run of 0.1.3 | Yes | MIT |
