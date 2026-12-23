@@ -5,10 +5,50 @@
 
 [![thuztra/thuztra-checks MCP server](https://glama.ai/mcp/servers/thuztra/thuztra-checks/badges/score.svg)](https://glama.ai/mcp/servers/thuztra/thuztra-checks)
 
+You give it a backtest's returns and the returns of every version you tried, and
+it shows, check by check, whether luck alone could explain the result.
+
 Published overfitting and data-snooping checks for trading-strategy backtests,
 in plain Python: Deflated Sharpe, PBO, White's Reality Check, and purged,
 embargoed train/test splits. Each check is a pure function with a citation. Apache-2.0. No network calls,
 no telemetry. Depends on numpy and scipy only.
+
+## What is covered
+
+| Check | Function | Source |
+|-------|----------|--------|
+| Probabilistic Sharpe Ratio | `probabilistic_sharpe_ratio` | Bailey & López de Prado (2012) |
+| Deflated Sharpe Ratio | `deflated_sharpe_ratio` | Bailey & López de Prado (2014) |
+| Minimum Track Record Length | `min_track_record_length` | Bailey & López de Prado (2012) |
+| Probability of Backtest Overfitting (CSCV) | `pbo_cscv` | Bailey, Borwein, López de Prado & Zhu (2017) |
+| Block-bootstrap luck check | `luck_check` | Politis & Romano (1994) |
+| White's Reality Check | `white_reality_check` | White (2000) |
+| Walk-forward / purged k-fold splits | `walk_forward_splits`, `purged_kfold_splits` | López de Prado (2018) |
+| Parameter-stability scan | `parameter_stability` | heuristic, no published test |
+
+Not covered: combinatorial purged cross-validation, triple-barrier labels,
+fractional differentiation, information-driven bars, and Hansen's SPA test.
+The libraries below have them.
+
+## How it compares
+
+Read from each project's own pages and code on 23 December 2026. "No" means
+the installed release does not have it. "?" means the project's pages do not
+mention it and we did not run it.
+
+| Library | Deflated Sharpe | PBO | Reality Check or SPA | Purged splits | Combinatorial purged CV | Labels, bars, fractional differentiation | Licence |
+|---|---|---|---|---|---|---|---|
+| thuztra | Yes | Yes | Reality Check | Yes | No | No | Apache-2.0 |
+| [purgedcv](https://pypi.org/project/purgedcv/) | Yes | Yes | No | Yes | Yes | No | MIT |
+| [ml4t-diagnostic](https://github.com/ml4t/diagnostic) | Yes | Yes | Reality Check | Yes | Yes | Yes, in [ml4t-engineer](https://github.com/ml4t/engineer) | MIT |
+| [skfolio](https://skfolio.org/) | Yes | No | No | Yes | Yes | No | BSD-3-Clause |
+| [arch](https://github.com/bashtage/arch) | No | No | Both, plus StepM and MCS | No | No | No | NCSA |
+| [mlfinpy](https://github.com/baobach/mlfinpy) | No | No | No | Yes | In the code; raised an error in our run of 0.1.3 | Yes | MIT |
+| [pypbo](https://github.com/esvhd/pypbo) | Yes | Yes | ? | ? | ? | ? | AGPL-3.0 |
+| [DaruFinance/deflated-sharpe](https://github.com/DaruFinance/deflated-sharpe) | Yes | ? | ? | ? | ? | ? | MIT |
+
+Use purgedcv, skfolio or ml4t-diagnostic for combinatorial purged
+cross-validation, mlfinpy for labels and bars, and arch for the SPA test.
 
 Want to learn the method behind each check? The lessons and the course are at
 [Thuztra Learn](https://learn.thuztra.com/?ref=github).
@@ -285,16 +325,8 @@ set up; then its spans can carry tool arguments such as file paths.
 
 ## The checks
 
-| Check | Function | Source |
-|-------|----------|--------|
-| Probabilistic Sharpe Ratio | `probabilistic_sharpe_ratio` | Bailey & López de Prado (2012) |
-| Deflated Sharpe Ratio | `deflated_sharpe_ratio` | Bailey & López de Prado (2014) |
-| Minimum Track Record Length | `min_track_record_length` | Bailey & López de Prado (2012) |
-| Probability of Backtest Overfitting (CSCV) | `pbo_cscv` | Bailey, Borwein, López de Prado & Zhu (2017) |
-| Block-bootstrap luck check | `luck_check` | Politis & Romano (1994) |
-| White's Reality Check | `white_reality_check` | White (2000) |
-| Walk-forward / purged k-fold splits | `walk_forward_splits`, `purged_kfold_splits` | López de Prado (2018) |
-| Parameter-stability scan | `parameter_stability` | heuristic, no published test |
+The table of checks, functions and papers is under
+["What is covered"](#what-is-covered) at the top.
 
 Each check returns a `CheckResult` with `value`, `cutoff`, `direction`,
 `passed`, `source`, `lesson_slug`, `reason` and `details`. Bad input (NaN,
