@@ -9,7 +9,9 @@ and thuztra/ package, dead UV_* index variables, a stray VIRTUAL_ENV, and a
 cold uv cache.
 
   normal     the server starts, lists its tools, and checks a CSV in the
-             project folder; the plugin copy gains no files.
+             project folder; the plugin copy gains no files. With
+             --manifest cursor it runs the command of the Grok Build
+             manifest, .cursor-plugin/plugin.json, instead.
   pythonpath PYTHONPATH holds a shadow thuztra: the server must refuse.
   workspace  the plugin sits in a parent uv workspace whose lock pins
              thuztra 0.2.0: the server must refuse.
@@ -37,9 +39,17 @@ DEAD_INDEX = "http://127.0.0.1:9/simple"
 START_LIMIT_S = 30  # Claude Code's default MCP start limit (MCP_TIMEOUT)
 
 
-def command(plugin_root: Path) -> list[str]:
-    entry = json.loads((PLUGIN / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]["thuztra-checks"]
-    sub = lambda s: s.replace("${CLAUDE_PLUGIN_ROOT}", str(plugin_root))  # noqa: E731
+def command(plugin_root: Path, manifest: str = "claude") -> list[str]:
+    """The start command, with the placeholder replaced as the client does.
+
+    In the Claude Code plugin the root is the plugin folder itself; in the Grok
+    Build one it is the repo root, two folders up."""
+    if manifest == "cursor":
+        source, placeholder = ROOT / ".cursor-plugin" / "plugin.json", "${CURSOR_PLUGIN_ROOT}/plugins/thuztra-checks"
+    else:
+        source, placeholder = PLUGIN / ".mcp.json", "${CLAUDE_PLUGIN_ROOT}"
+    entry = json.loads(source.read_text(encoding="utf-8"))["mcpServers"]["thuztra-checks"]
+    sub = lambda s: s.replace(placeholder, str(plugin_root))  # noqa: E731
     return [entry["command"], *[sub(a) for a in entry["args"]]]
 
 
@@ -123,14 +133,14 @@ def files(root: Path) -> set[str]:
     return {p.relative_to(root).as_posix() for p in root.rglob("*")}
 
 
-def case_normal(tmp: Path) -> None:
+def case_normal(tmp: Path, manifest: str = "claude") -> None:
     plugin = copy_plugin(tmp / "plugin root")
     proj = tmp / "project"
     hostile_project(proj)
     before = files(plugin)
     env = base_env(tmp, proj, plugin)
     t0 = time.monotonic()
-    srv = Server(command(plugin), proj, env)
+    srv = Server(command(plugin, manifest), proj, env)
     try:
         srv.send({"jsonrpc": "2.0", "id": 1, "method": "initialize",
                   "params": {"protocolVersion": "2025-06-18", "capabilities": {},
@@ -208,14 +218,18 @@ def case_workspace(tmp: Path) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("case", choices=["normal", "pythonpath", "workspace"])
+    ap.add_argument("--manifest", choices=["claude", "cursor"], default="claude",
+                    help="whose start command the normal case runs")
     args = ap.parse_args()
+    if args.manifest != "claude" and args.case != "normal":
+        ap.error("--manifest applies to the normal case only")
     with tempfile.TemporaryDirectory() as tmp:
         try:
-            {"normal": case_normal, "pythonpath": case_pythonpath,
+            {"normal": lambda t: case_normal(t, args.manifest), "pythonpath": case_pythonpath,
              "workspace": case_workspace}[args.case](Path(tmp))
         finally:
             make_writable(Path(tmp))
-    print(f"plugin smoke {args.case}: ok")
+    print(f"plugin smoke {args.case} ({args.manifest}): ok")
     return 0
 
 

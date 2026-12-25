@@ -84,6 +84,8 @@ jobs:
           for c in $CASES; do
             uv run --no-project --no-config --python 3.12 scripts/plugin_smoke.py "$c"
           done
+          # The Grok Build manifest starts the same server from its own copy of the command.
+          uv run --no-project --no-config --python 3.12 scripts/plugin_smoke.py normal --manifest cursor
 
   plugin-daily:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

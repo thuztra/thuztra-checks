@@ -256,6 +256,9 @@ spec install this repo from the root `plugin.json`: the MCP server comes from
 `mcp.json` (the same hash-pinned `uv run` command as the Claude Code plugin)
 and the skill from `skills/`.
 
+Grok Build (Cursor) reads `.cursor-plugin/plugin.json`: the same command and
+the plugin's skill, with the `${CURSOR_PLUGIN_ROOT}` placeholder it expands.
+
 Claude Code:
 
 ```bash
