@@ -91,6 +91,21 @@ def test_every_path_exists():
         assert _inside_repo(arg.removeprefix(PLACEHOLDER + "/")).exists(), arg
 
 
+def test_marketplace_index_points_at_this_manifest():
+    """Without this index the app (3.36.4) reads `.claude-plugin/marketplace.json`,
+    which points at `plugins/thuztra-checks`, and never opens this manifest."""
+    index = _load(ROOT / ".cursor-plugin" / "marketplace.json")
+    claude = _load(ROOT / ".claude-plugin" / "marketplace.json")
+    assert set(index) == {"name", "owner", "metadata", "plugins"}
+    assert index["name"] == claude["name"]
+    assert index["owner"] == {"name": claude["owner"]["name"]}  # the schema allows no url
+    [entry] = index["plugins"]
+    assert set(entry) == {"name", "source", "description"}
+    assert entry["name"] == _load(MANIFEST)["name"]
+    assert (ROOT / entry["source"] / ".cursor-plugin" / "plugin.json").resolve() == MANIFEST
+    assert entry["description"] == claude["plugins"][0]["description"]
+
+
 def test_smoke_script_reads_this_command():
     """`plugin_smoke.py normal --manifest cursor` starts this manifest's command."""
     spec = importlib.util.spec_from_file_location("plugin_smoke", ROOT / "scripts" / "plugin_smoke.py")
