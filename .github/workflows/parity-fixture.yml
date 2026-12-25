@@ -1,0 +1,79 @@
+# Parity fixture for the hosted Thuztra Checks route (DESIGN W8 / C2).
+# For one released version, it downloads the exact thuztra wheel from PyPI,
+# records its sha256, installs it with the numpy/scipy pins of the hosted
+# Pyodide release (parity/pins.txt), and writes parity-fixture-<version>.json:
+# every check's value on fixed seeded inputs. The hosted route is compared
+# against it with parity/compare.py (values within 1e-12, bootstrap p-values
+# identical, same versions and wheel sha256).
+name: parity-fixture
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "thuztra version on PyPI, e.g. 0.2.1"
+        required: true
+  workflow_run:
+    workflows: [test-and-publish]
+    types: [completed]
+  pull_request:
+    paths:
+      - "parity/**"
+      - ".github/workflows/parity-fixture.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  fixture:
+    # Releases: only after test-and-publish finished green for a release event.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'release')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Pick the version
+        id: ver
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then v="$INPUT_VERSION"
+          else v=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n 1); fi
+          case "$v" in ''|*[!0-9.]*) echo "bad version: $v"; exit 1;; esac
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: Wheel (PyPI for releases, a local build for pull requests)
+        id: wheel
+        env:
+          V: ${{ steps.ver.outputs.version }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          mkdir -p wheel
+          if [ "$EVENT" = pull_request ]; then
+            uv build --wheel --out-dir wheel
+          else
+            uvx --from pip pip download --no-deps --only-binary=:all: \
+              --index-url https://pypi.org/simple -d wheel "thuztra==$V"
+          fi
+          f=$(ls wheel/thuztra-*.whl)
+          echo "file=$f" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "$f" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Install the wheel with the hosted pins
+        run: |
+          uv venv --python 3.14 .pv
+          uv pip install -p .pv -r parity/pins.txt "${{ steps.wheel.outputs.file }}"
+      - name: Write the fixture
+        env:
+          V: ${{ steps.ver.outputs.version }}
+          SHA: ${{ steps.wheel.outputs.sha256 }}
+        run: |
+          .pv/bin/python -I parity/make_fixture.py "parity-fixture-$V.json" --wheel-sha256 "$SHA"
+          .pv/bin/python -I parity/make_fixture.py again.json --wheel-sha256 "$SHA"
+          .pv/bin/python -I parity/compare.py "parity-fixture-$V.json" again.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parity-fixture-${{ steps.ver.outputs.version }}
+          path: parity-fixture-${{ steps.ver.outputs.version }}.json
