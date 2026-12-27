@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 430" font-family="system-ui,sans-serif" role="img" aria-label="How many of 100 markets passed each check, luck only against real trend">
+<rect width="800" height="430" fill="#fff"/>
+<text x="24" y="34" font-size="19" font-weight="600" fill="#1a1a1a">How often the best of 40 runs passed each check</text>
+<text x="24" y="56" font-size="13" fill="#555">Out of 100 synthetic markets of each kind. A pass on luck only is a false alarm.</text>
+<rect x="24" y="72" width="12" height="12" rx="2" fill="#c2410c"/><text x="42" y="83" font-size="13" fill="#1a1a1a">Luck only</text>
+<rect x="124" y="72" width="12" height="12" rx="2" fill="#2563a8"/><text x="142" y="83" font-size="13" fill="#1a1a1a">Real trend</text>
+<text x="24" y="125" font-size="14" fill="#1a1a1a">Probabilistic Sharpe</text><text x="24" y="142" font-size="12" fill="#555">ignores the 40 tries</text>
+<rect x="250" y="108" width="144.0" height="18" rx="2" fill="#c2410c"/><text x="401.0" y="122" font-size="13" fill="#1a1a1a">30</text>
+<rect x="250" y="129" width="460.8" height="18" rx="2" fill="#2563a8"/><text x="717.8" y="143" font-size="13" fill="#1a1a1a">96</text>
+<text x="24" y="187" font-size="14" fill="#1a1a1a">Luck check</text><text x="24" y="204" font-size="12" fill="#555">ignores the 40 tries</text>
+<rect x="250" y="170" width="139.2" height="18" rx="2" fill="#c2410c"/><text x="396.2" y="184" font-size="13" fill="#1a1a1a">29</text>
+<rect x="250" y="191" width="451.2" height="18" rx="2" fill="#2563a8"/><text x="708.2" y="205" font-size="13" fill="#1a1a1a">94</text>
+<text x="24" y="249" font-size="14" fill="#1a1a1a">Deflated Sharpe</text><text x="24" y="266" font-size="12" fill="#555">counts the tries</text>
+<rect x="250" y="232" width="9.6" height="18" rx="2" fill="#c2410c"/><text x="266.6" y="246" font-size="13" fill="#1a1a1a">2</text>
+<rect x="250" y="253" width="297.6" height="18" rx="2" fill="#2563a8"/><text x="554.6" y="267" font-size="13" fill="#1a1a1a">62</text>
+<text x="24" y="311" font-size="14" fill="#1a1a1a">White's Reality Check</text><text x="24" y="328" font-size="12" fill="#555">compares all 40 runs</text>
+<rect x="250" y="294" width="14.4" height="18" rx="2" fill="#c2410c"/><text x="271.4" y="308" font-size="13" fill="#1a1a1a">3</text>
+<rect x="250" y="315" width="360.0" height="18" rx="2" fill="#2563a8"/><text x="617.0" y="329" font-size="13" fill="#1a1a1a">75</text>
+<text x="24" y="373" font-size="14" fill="#1a1a1a">Overfitting (PBO)</text><text x="24" y="390" font-size="12" fill="#555">compares all 40 runs</text>
+<rect x="250" y="356" width="1.5" height="18" rx="2" fill="#c2410c"/><text x="258.5" y="370" font-size="13" fill="#1a1a1a">0</text>
+<rect x="250" y="377" width="4.8" height="18" rx="2" fill="#2563a8"/><text x="261.8" y="391" font-size="13" fill="#1a1a1a">1</text>
+</svg>
