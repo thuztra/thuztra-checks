@@ -70,7 +70,7 @@ The first two checks only see the winner. Nobody tells them about the other 39 r
 
 Being strict costs something. Deflated Sharpe turned down 38 of the 100 markets where the trend was real.
 
-PBO fails almost everywhere here, and that isn't a bug. It asks whether the winner is really better than the other 39. On the trend market most of the 40 runs make money, so the exact winner is close to a coin toss. The trend is real, but the "10/75" is not special.
+PBO fails almost everywhere here, and that isn't a bug. It asks: if you pick the best run on half of the days, does it still land in the top half of the 40 on the other days? So it judges the way of picking, not the 10/75 run itself. On the trend market most of the 40 runs make money, so which one comes out on top is largely chance.
 
 On the luck-only markets the middle winner had a Sharpe of 0.60 in the test and -0.03 on five fresh years. With a real trend it went from 1.56 to 1.16.
 
