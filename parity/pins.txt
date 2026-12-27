@@ -1,0 +1,6 @@
+# numpy and scipy versions of the Pyodide release the hosted Thuztra Checks
+# Worker runs (Pyodide 314.0.7: numpy 2.4.6, scipy 1.18.0). The parity fixture
+# is generated with exactly these, so a hosted run can be compared value by value.
+# Bump these together with the Worker's compatibility date.
+numpy==2.4.6
+scipy==1.18.0
