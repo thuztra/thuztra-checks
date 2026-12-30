@@ -61,7 +61,7 @@ def _parse_row(cells: list[str], row: int) -> list[float | None]:
         if math.isfinite(sum(values)):
             return values
     # Text, NaN, infinity, or a sum too large for a float: look at each cell.
-    return [_parse_float(c, row, j + 1) for j, c in enumerate(cells)]
+    return [_parse_float(c.strip(), row, j + 1) for j, c in enumerate(cells)]
 
 
 # Largest input file read, in bytes. Without a cap, /dev/zero or a huge file

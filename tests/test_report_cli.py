@@ -143,6 +143,7 @@ def test_cli_byte_cap_on_endless_file():
 
 @pytest.mark.parametrize("lines, want", [
     (["a,b", " 0.01 ,\t0.02", "0.03, 0.04"], [[0.01, 0.02], [0.03, 0.04]]),
+    (["a,b", "0.01,\x1f0.02"], [[0.01, 0.02]]),    # strip() drops \x1f, float() does not
     (["1e308,1e308", "0.5,-0.5"], [[1e308, 1e308], [0.5, -0.5]]),   # finite cells, infinite sum
     (["d,r", "2024-01-02,0.01", "2024-01-03,0.02"], [[0.01], [0.02]]),
     (["a,b", "1,2", "3, nan"], "row 3, column 2 has a NaN or infinite value"),

@@ -141,7 +141,8 @@ def white_reality_check(trial_returns, n_boot: int = 2000, mean_block: float | N
     means = m.mean(axis=0)
     root_t = np.sqrt(t)
     v = float(root_t * means.max())
-    centred = m - means
+    # Row by row in memory: take() would copy a column-ordered matrix for every chunk.
+    centred = np.ascontiguousarray(m - means)
     exceed = 0
     for boot in _resampled_means(centred, n_boot, mb, rng, n):      # (chunk, N)
         vstar = root_t * boot.max(axis=1)

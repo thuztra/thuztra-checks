@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
+import tracemalloc
+
 import numpy as np
 import pytest
 
@@ -94,6 +96,22 @@ def test_p_values_match_the_plain_definition(t, n, n_boot):
     if n == 1:
         assert thuztra.luck_check(m[:, 0], n_boot=n_boot, seed=4).value == plain(m, m[:, 0].mean())
     assert thuztra.white_reality_check(m, n_boot=n_boot, seed=4).value == plain(m, m.mean(axis=0).max())
+
+
+def test_white_check_needs_no_extra_memory_for_a_column_ordered_matrix():
+    # journal.returns_matrix and pandas give column-ordered arrays.
+    m = np.random.default_rng(1).normal(0.0004, 0.01, (2520, 1000))
+    peaks, values = [], []
+    for order in "CF":
+        x = np.array(m, order=order)
+        tracemalloc.start()
+        try:
+            values.append(thuztra.white_reality_check(x, n_boot=100).value)
+            peaks.append(tracemalloc.get_traced_memory()[1])
+        finally:
+            tracemalloc.stop()
+    assert values[0] == values[1]
+    assert peaks[1] < peaks[0] + m.nbytes / 2, peaks
 
 
 @pytest.mark.parametrize("bad", [[], [0.01] * 5, [0.0] * 50, [0.01, np.nan] * 20])
