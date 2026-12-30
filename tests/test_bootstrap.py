@@ -67,13 +67,33 @@ def _plain_indices(n, n_samples, mean_block, rng):
 
 
 @pytest.mark.parametrize("n, n_samples, mean_block", [
-    (1, 4, 1.0), (7, 9, 20.0), (50, 1, 1e9), (500, 3, 1.0), (300, 40, 7.0), (2000, 5, 13.0)])
+    (1, 4, 1.0), (7, 9, 20.0), (50, 1, 1e9), (500, 3, 1.0), (300, 40, 7.0), (2000, 5, 13.0),
+    (300, 450, 7.0), (70_000, 2, 40.0)])  # the last two take more than one pass over the rows
 def test_bootstrap_indices_match_the_plain_definition(n, n_samples, mean_block):
     a, b = np.random.default_rng(3), np.random.default_rng(3)
     for _ in range(3):  # the same draws are used up, so later chunks match too
         got = thuztra.stationary_bootstrap_indices(n, n_samples, mean_block, a)
         want = _plain_indices(n, n_samples, mean_block, b)
         assert got.dtype == want.dtype and np.array_equal(got, want)
+
+
+@pytest.mark.parametrize("t, n, n_boot", [(300, 1, 500), (300, 10, 1501), (60_000, 1, 150), (60_000, 7, 101)])
+def test_p_values_match_the_plain_definition(t, n, n_boot):
+    # Chunks of samples share one piece of memory; the last chunk is often a smaller one.
+    m = np.random.default_rng(21).normal(0.0, 0.01, (t, n))
+    block = float(max(1, round(t ** (1 / 3))))
+    per = max(1, 4_000_000 // (t * n))
+
+    def plain(data, observed):
+        rng, best = np.random.default_rng(4), []
+        for done in range(0, n_boot, per):
+            idx = thuztra.stationary_bootstrap_indices(t, min(per, n_boot - done), block, rng)
+            best += [(data[i] - data.mean(axis=0)).mean(axis=0).max() for i in idx]
+        return (1 + sum(b >= observed for b in best)) / (n_boot + 1)
+
+    if n == 1:
+        assert thuztra.luck_check(m[:, 0], n_boot=n_boot, seed=4).value == plain(m, m[:, 0].mean())
+    assert thuztra.white_reality_check(m, n_boot=n_boot, seed=4).value == plain(m, m.mean(axis=0).max())
 
 
 @pytest.mark.parametrize("bad", [[], [0.01] * 5, [0.0] * 50, [0.01, np.nan] * 20])

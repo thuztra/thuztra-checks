@@ -51,6 +51,19 @@ def _parse_float(cell: str, row: int, col: int) -> float | None:
     return v
 
 
+def _parse_row(cells: list[str], row: int) -> list[float | None]:
+    """``_parse_float`` of every cell. A row of finite numbers is read in one step."""
+    try:
+        values = list(map(float, cells))
+    except ValueError:
+        pass
+    else:
+        if math.isfinite(sum(values)):
+            return values
+    # Text, NaN, infinity, or a sum too large for a float: look at each cell.
+    return [_parse_float(c, row, j + 1) for j, c in enumerate(cells)]
+
+
 # Largest input file read, in bytes. Without a cap, /dev/zero or a huge file
 # was read until the machine ran out of memory.
 MAX_FILE_BYTES = 32 * 1024 * 1024
@@ -116,7 +129,8 @@ def parse_csv_lines(raw: list[str], what: str = "returns file") -> list[list[flo
     if not numbered:
         raise InputError(f"the {what} has no data rows", fix=FORMAT_FIX)
     lines = [n for n, _ in numbered]
-    cells = [[c.strip() for c in line.split(",")] for _, line in numbered]
+    cells = [line.split(",") for _, line in numbered]
+    cells[0] = [c.strip() for c in cells[0]]        # float() ignores spaces around a number
     width = len(cells[0])
     for n, r in zip(lines, cells):
         if len(r) != width:
@@ -127,10 +141,9 @@ def parse_csv_lines(raw: list[str], what: str = "returns file") -> list[list[flo
                     "incomplete rows (pandas: df.dropna()).")
     # pandas to_csv writes an index: header row starts with an empty cell.
     index_header = width > 1 and cells[0][0] == ""
-    rows = [[_parse_float(c, n, j + 1) for j, c in enumerate(r)]
-            for n, r in zip(lines[1:], cells[1:])]
+    rows = [_parse_row(r, n) for n, r in zip(lines[1:], cells[1:])]
     first_row = cells[0]
-    body = rows if rows else [[_parse_float(c, lines[0], j + 1) for j, c in enumerate(first_row)]]
+    body = rows if rows else [_parse_row(first_row, lines[0])]
     label = index_header or (width > 1 and all(r[0] is None for r in body))
     first = 1 if label else 0
     head = [None if c == "" else c for c in first_row[first:]]
@@ -138,15 +151,17 @@ def parse_csv_lines(raw: list[str], what: str = "returns file") -> list[list[flo
                                  for j, c in enumerate(head))
     data_lines, data_cells = lines[1:], cells[1:]
     if not header:
-        rows = [[_parse_float(c, lines[0], j + 1) for j, c in enumerate(first_row)]] + rows
+        rows = [_parse_row(first_row, lines[0])] + rows
         data_lines, data_cells = lines, cells
     if not rows:
         raise InputError(f"the {what} has no data rows", fix=FORMAT_FIX)
     for n, raw_row, r in zip(data_lines, data_cells, rows):
-        for j in range(first, width):
-            if r[j] is None:
-                raise _not_a_number(raw_row[j], n, j + 1, what)
-    rows = [r[first:] for r in rows]
+        if None in r:
+            for j in range(first, width):
+                if r[j] is None:
+                    raise _not_a_number(raw_row[j].strip(), n, j + 1, what)
+    if first:
+        rows = [r[first:] for r in rows]
     arr = np.asarray(rows, dtype=float)
     if arr.shape[0] > 2:
         steps = np.diff(arr, axis=0)

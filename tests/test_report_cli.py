@@ -139,3 +139,22 @@ def test_cli_byte_cap_on_endless_file():
                           env=env)
     assert proc.returncode == 2, proc.stderr[-500:]
     assert proc.stderr.startswith("error: ") and "Traceback" not in proc.stderr
+
+
+@pytest.mark.parametrize("lines, want", [
+    (["a,b", " 0.01 ,\t0.02", "0.03, 0.04"], [[0.01, 0.02], [0.03, 0.04]]),
+    (["1e308,1e308", "0.5,-0.5"], [[1e308, 1e308], [0.5, -0.5]]),   # finite cells, infinite sum
+    (["d,r", "2024-01-02,0.01", "2024-01-03,0.02"], [[0.01], [0.02]]),
+    (["a,b", "1,2", "3, nan"], "row 3, column 2 has a NaN or infinite value"),
+    (["a,b", "1,2", "inf,-inf"], "row 3, column 1 has a NaN or infinite value"),
+    (["a,b", "1,2", "3, 4% "], "row 3, column 2 has a % sign"),
+    (["a,b", "1,2", "3, x "], "row 3, column 2 is not a number"),
+])
+def test_csv_rows_read_in_one_step_keep_values_and_errors(lines, want):
+    from thuztra import InputError
+    from thuztra.cli import parse_csv_lines
+    if isinstance(want, str):
+        with pytest.raises(InputError, match=want):
+            parse_csv_lines(lines)
+    else:
+        assert parse_csv_lines(lines) == want

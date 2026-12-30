@@ -32,6 +32,7 @@ WHITE_SOURCE = ("White, H. (2000). A Reality Check for Data Snooping. "
                 "Econometrica 68(5), 1097-1126.")
 
 _CHUNK_ELEMENTS = 4_000_000
+_INDEX_CELLS = 65_536
 
 
 def default_mean_block(n: int) -> float:
@@ -49,16 +50,22 @@ def stationary_bootstrap_indices(n: int, n_samples: int, mean_block: float,
     p = 1.0 / mean_block
     new_block = rng.random((n_samples, n)) < p
     new_block[:, 0] = True
-    starts = rng.integers(0, n, size=(n_samples, n)).ravel()
-    # Each block runs from its first cell to the next block's first cell, so an
-    # index is the block's start plus the distance from that first cell. Both
-    # are below n, so one subtraction wraps the sum.
-    first = np.flatnonzero(new_block)
-    lengths = np.diff(first, append=new_block.size)
-    idx = np.repeat(starts[first] - first, lengths)
-    idx += np.arange(new_block.size)
-    idx[idx >= n] -= n
-    return idx.reshape(n_samples, n)
+    idx = rng.integers(0, n, size=(n_samples, n))
+    # idx holds a start for every cell; turn it into row indices in place, a few
+    # rows at a time so the work stays in the processor's cache. Each block runs
+    # from its first cell to the next block's first cell, so an index is the
+    # block's start plus the distance from that first cell. Both are below n,
+    # so one subtraction wraps the sum.
+    rows = max(1, _INDEX_CELLS // n)
+    cells = np.arange(min(rows, n_samples) * n)
+    for i in range(0, n_samples, rows):
+        part = idx[i:i + rows].reshape(-1)          # a view: idx is contiguous
+        first = np.flatnonzero(new_block[i:i + rows])
+        out = np.repeat(part[first] - first, np.diff(first, append=part.size))
+        out += cells[:part.size]
+        out -= n * (out >= n)
+        part[:] = out
+    return idx
 
 
 def _index_chunks(n: int, n_boot: int, mean_block: float, rng: np.random.Generator,
@@ -69,6 +76,22 @@ def _index_chunks(n: int, n_boot: int, mean_block: float, rng: np.random.Generat
         size = min(per, n_boot - done)
         yield stationary_bootstrap_indices(n, size, mean_block, rng)
         done += size
+
+
+def _resampled_means(centred: np.ndarray, n_boot: int, mean_block: float,
+                     rng: np.random.Generator, width: int) -> Iterator[np.ndarray]:
+    """Yield the mean over rows of each bootstrap sample, one chunk of samples at a time.
+
+    Every chunk is gathered into the same memory: new memory for each chunk
+    took about as long as the sums.
+    """
+    sample = None
+    for idx in _index_chunks(centred.shape[0], n_boot, mean_block, rng, width):
+        if sample is None:                          # the first chunk is the largest
+            sample = np.empty(idx.shape + centred.shape[1:])
+        # Every index is in range; mode="clip" lets take write straight to out.
+        rows = np.take(centred, idx, axis=0, out=sample[:idx.shape[0]], mode="clip")
+        yield rows.mean(axis=1)
 
 
 def luck_check(returns, n_boot: int = 5000, mean_block: float | None = None,
@@ -89,8 +112,8 @@ def luck_check(returns, n_boot: int = 5000, mean_block: float | None = None,
     mean = float(x.mean())
     centred = x - mean
     exceed = 0
-    for idx in _index_chunks(x.size, n_boot, mb, rng, 1):
-        exceed += int(np.sum(centred[idx].mean(axis=1) >= mean))
+    for boot in _resampled_means(centred, n_boot, mb, rng, 1):
+        exceed += int(np.sum(boot >= mean))
     p = (1.0 + exceed) / (n_boot + 1.0)
     return CheckResult(
         name="Block-bootstrap luck check", value=p, cutoff=alpha, direction="<=",
@@ -120,8 +143,7 @@ def white_reality_check(trial_returns, n_boot: int = 2000, mean_block: float | N
     v = float(root_t * means.max())
     centred = m - means
     exceed = 0
-    for idx in _index_chunks(t, n_boot, mb, rng, n):
-        boot = centred[idx].mean(axis=1)            # (chunk, N)
+    for boot in _resampled_means(centred, n_boot, mb, rng, n):      # (chunk, N)
         vstar = root_t * boot.max(axis=1)
         exceed += int(np.sum(vstar >= v))
     p = (1.0 + exceed) / (n_boot + 1.0)
