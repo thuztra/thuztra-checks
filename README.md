@@ -274,7 +274,14 @@ command = "uvx"
 args = ["thuztra-mcp"]
 ```
 
-Gemini CLI (`.gemini/settings.json`):
+Gemini CLI, as an extension (the server and the skill, from this repo; needs uv
+0.6.12 or newer and Python 3.12 or newer):
+
+```bash
+gemini extensions install https://github.com/thuztra/thuztra-checks
+```
+
+Or the server alone (`.gemini/settings.json`):
 
 ```json
 { "mcpServers": { "thuztra": { "command": "uvx", "args": ["thuztra-mcp"] } } }

@@ -1,0 +1,25 @@
+{
+  "name": "thuztra-checks",
+  "version": "0.5.0",
+  "description": "Overfitting checks for trading backtests: Probabilistic and Deflated Sharpe, Probability of Backtest Overfitting, White's Reality Check. Each is reported on its own.",
+  "mcpServers": {
+    "thuztra-checks": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "${extensionPath}/plugins/thuztra-checks",
+        "--project",
+        "${extensionPath}/plugins/thuztra-checks",
+        "--frozen",
+        "--isolated",
+        "--no-dev",
+        "--no-build",
+        "--no-config",
+        "--no-python-downloads",
+        "${extensionPath}/plugins/thuztra-checks/server.py"
+      ],
+      "timeout": 600000
+    }
+  }
+}
