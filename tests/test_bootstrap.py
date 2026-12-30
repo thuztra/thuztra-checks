@@ -54,6 +54,28 @@ def test_bootstrap_indices_in_range_and_blocky():
     assert 0.8 < continued < 0.97  # about 1 - 1/mean_block
 
 
+def _plain_indices(n, n_samples, mean_block, rng):
+    """The definition, one cell at a time: start a new block, or step on by one and wrap."""
+    new_block = rng.random((n_samples, n)) < 1.0 / mean_block
+    starts = rng.integers(0, n, size=(n_samples, n))
+    out = np.empty((n_samples, n), dtype=starts.dtype)
+    for i in range(n_samples):
+        for t in range(n):
+            fresh = t == 0 or new_block[i, t]
+            out[i, t] = starts[i, t] if fresh else (out[i, t - 1] + 1) % n
+    return out
+
+
+@pytest.mark.parametrize("n, n_samples, mean_block", [
+    (1, 4, 1.0), (7, 9, 20.0), (50, 1, 1e9), (500, 3, 1.0), (300, 40, 7.0), (2000, 5, 13.0)])
+def test_bootstrap_indices_match_the_plain_definition(n, n_samples, mean_block):
+    a, b = np.random.default_rng(3), np.random.default_rng(3)
+    for _ in range(3):  # the same draws are used up, so later chunks match too
+        got = thuztra.stationary_bootstrap_indices(n, n_samples, mean_block, a)
+        want = _plain_indices(n, n_samples, mean_block, b)
+        assert got.dtype == want.dtype and np.array_equal(got, want)
+
+
 @pytest.mark.parametrize("bad", [[], [0.01] * 5, [0.0] * 50, [0.01, np.nan] * 20])
 def test_luck_check_rejects_bad_input(bad):
     with pytest.raises(InputError):

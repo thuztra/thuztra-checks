@@ -49,12 +49,16 @@ def stationary_bootstrap_indices(n: int, n_samples: int, mean_block: float,
     p = 1.0 / mean_block
     new_block = rng.random((n_samples, n)) < p
     new_block[:, 0] = True
-    starts = rng.integers(0, n, size=(n_samples, n))
-    t = np.arange(n)
-    last = np.where(new_block, t, 0)
-    last = np.maximum.accumulate(last, axis=1)
-    rows = np.arange(n_samples)[:, None]
-    return (starts[rows, last] + (t - last)) % n
+    starts = rng.integers(0, n, size=(n_samples, n)).ravel()
+    # Each block runs from its first cell to the next block's first cell, so an
+    # index is the block's start plus the distance from that first cell. Both
+    # are below n, so one subtraction wraps the sum.
+    first = np.flatnonzero(new_block)
+    lengths = np.diff(first, append=new_block.size)
+    idx = np.repeat(starts[first] - first, lengths)
+    idx += np.arange(new_block.size)
+    idx[idx >= n] -= n
+    return idx.reshape(n_samples, n)
 
 
 def _index_chunks(n: int, n_boot: int, mean_block: float, rng: np.random.Generator,
