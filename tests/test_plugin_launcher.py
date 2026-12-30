@@ -172,7 +172,8 @@ def test_static_check_is_red_on_a_short_cooldown():
 
 
 # Round 2 (b): `check` re-runs bump's provenance and the cooldown -------------
-NOW = dt.datetime(2026, 12, 20, tzinfo=dt.timezone.utc)
+# Half a day after the committed lock was made, so a bump never meets a stale fixed date.
+NOW = dt.datetime.fromisoformat(PIN["locked_at"].replace("Z", "+00:00")) + dt.timedelta(hours=12)
 TRUTH = {k: PIN[k] for k in plugin_lock.PROVENANCE_KEYS}  # what GitHub says for the pinned release
 VER = PIN["thuztra"]  # the pinned version, so a release bump does not break these fakes
 
@@ -276,9 +277,9 @@ HOSTILE = {
     "thuztra": "0.3.1",
     "files": {**PIN["files"], f"thuztra-{VER}-py3-none-any.whl": "e" * 64},
     "release": {"tag": "v0.3.0", "commit": "0" * 40, "publish_run": 1},
-    "exclude_newer_thuztra": "2026-12-19T00:00:00Z",
-    "exclude_newer": "2026-12-19T00:00:00Z",
-    "locked_at": "2026-12-28T00:00:00Z",
+    "exclude_newer_thuztra": plugin_lock.iso(NOW - dt.timedelta(days=1)),
+    "exclude_newer": plugin_lock.iso(NOW - dt.timedelta(days=1)),
+    "locked_at": plugin_lock.iso(NOW + dt.timedelta(days=8)),
 }
 
 
