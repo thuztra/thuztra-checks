@@ -27,6 +27,7 @@ def test_server_json_consistent():
     assert data["$schema"].startswith("https://static.modelcontextprotocol.io/schemas/")
     assert 1 <= len(data["description"]) <= 100
     assert data["version"] == version
+    assert data["remotes"] == [{"type": "streamable-http", "url": "https://api.thuztra.com/mcp"}]
     assert _pyproject_field(ROOT / "pyproject.toml", "version") == version
     assert _pyproject_field(PKG / "pyproject.toml", "version") == version
     assert _pyproject_field(PKG / "pyproject.toml", "name") == "thuztra-mcp"

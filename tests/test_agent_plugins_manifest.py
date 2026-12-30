@@ -125,3 +125,17 @@ def test_every_path_the_manifest_names_exists():
     assert (ROOT / "plugins/thuztra-checks/uv.lock").is_file()
     # Skills are found in skills/<name>/SKILL.md (spec 6.1); the root copy exists.
     assert (ROOT / "skills" / "thuztra-checks" / "SKILL.md").is_file()
+
+
+def test_gemini_extension_starts_the_same_server():
+    """The Gemini CLI gallery reads the root `gemini-extension.json`. It must start
+    the same hash-pinned server as `mcp.json` and carry the package version."""
+    ext = _load(ROOT / "gemini-extension.json")
+    server = _load(ROOT / "mcp.json")["mcpServers"]["thuztra-checks"]
+    assert ext["name"] == "thuztra-checks"
+    assert ext["version"] == thuztra.__version__
+    assert ext["mcpServers"] == {"thuztra-checks": {
+        "command": server["command"],
+        "args": [a.replace("${PLUGIN_ROOT}", "${extensionPath}") for a in server["args"]],
+        # `gemini mcp list` gives up after a few seconds otherwise, and a first start takes longer.
+        "timeout": 600000}}
