@@ -13,11 +13,6 @@ NAME = "io.github.thuztra/thuztra-checks"
 # such as io.github.thuztra/thuztra-checks-x must not satisfy it.
 MCP_NAME_LINE = re.compile(r"^<!-- mcp-name: " + re.escape(NAME) + r" -->$", re.MULTILINE)
 
-# A published registry version cannot be changed. These numbers were used for a
-# change to the listing alone (0.5.1 added the hosted address), so no package
-# release may take one of them: the registry would refuse it.
-LISTING_ONLY_VERSIONS = {"0.5.1"}
-
 
 def _pyproject_field(path: Path, field: str) -> str:
     m = re.search(rf'^{field} = "([^"]+)"', path.read_text(encoding="utf-8"), re.MULTILINE)
@@ -31,8 +26,7 @@ def test_server_json_consistent():
     assert data["name"] == NAME
     assert data["$schema"].startswith("https://static.modelcontextprotocol.io/schemas/")
     assert 1 <= len(data["description"]) <= 100
-    assert version not in LISTING_ONLY_VERSIONS, "this number is taken in the registry"
-    assert data["version"] == version or data["version"] in LISTING_ONLY_VERSIONS
+    assert data["version"] == version
     assert data["remotes"] == [{"type": "streamable-http", "url": "https://api.thuztra.com/mcp"}]
     assert _pyproject_field(ROOT / "pyproject.toml", "version") == version
     assert _pyproject_field(PKG / "pyproject.toml", "version") == version

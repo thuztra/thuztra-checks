@@ -89,8 +89,7 @@ def test_plugin_version_is_the_package_version():
     assert plugin["version"] == thuztra.__version__, (
         f'plugin.json version {plugin["version"]} != package version {thuztra.__version__}: '
         f'set "version" in plugin.json (and mcp.json needs no edit)')
-    # server.json's own version may be ahead: see LISTING_ONLY_VERSIONS in test_server_json.py.
-    assert {p["version"] for p in server["packages"]} == {plugin["version"]}
+    assert plugin["version"] == server["version"]
 
 
 def test_text_fields_come_from_the_claude_manifest():

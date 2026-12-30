@@ -36,7 +36,7 @@ jobs:
       - name: Check the server.json version is live on PyPI and npm
         run: |
           set -euo pipefail
-          v="$(python3 -c 'import json; d=json.load(open("server.json")); v={p["version"] for p in d["packages"]}; assert len(v)==1 and all(p["identifier"]=="thuztra-mcp" for p in d["packages"]), "server.json versions disagree"; print(v.pop())')"
+          v="$(python3 -c 'import json; d=json.load(open("server.json")); assert all(p["identifier"]=="thuztra-mcp" and p["version"]==d["version"] for p in d["packages"]), "server.json versions disagree"; print(d["version"])')"
           curl --fail --silent --show-error --output /dev/null "https://pypi.org/pypi/thuztra-mcp/${v}/json"
           curl --fail --silent --show-error --output /dev/null "https://registry.npmjs.org/thuztra-mcp/${v}"
           echo "thuztra-mcp ${v} is on PyPI and npm"
